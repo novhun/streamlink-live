@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.0.1",
+    "tag": "v1.0.1",
+    "date": "2026-12-28",
+    "source": "git",
+    "notes": "### What's New\n- feat: add automated release workflow and desktop update dialog (2be8620)\n- feat: add native menu implementation and electron menu synchronization (1881f4f)\n- feat: add preview and program monitors to multiview window (fda2da8)\n- feat: support detaching multiview into a separate native window (c5523d4)\n- feat: add draggable and resizable capabilities to Modal component (70cc472)\n- feat: add CC Light Sweep effect with configurable controls and rendering (4ab2b26)\n- feat: add customizable hotkeys and audio monitoring support (13f0aaf)\n- feat: add support for customizable canvas resolutions and visual effects (d4e5727)\n- feat: add branding assets and application icons across desktop and web apps (5063f08)\n- feat: add ONVIF network camera support and multiview scene grid (07e95ba)\n\n### Other Changes\n- first commit (afec68b)"
+  },
+  {
     "version": "1.0.0",
     "tag": "v1.0.0",
     "date": "2026-12-28",

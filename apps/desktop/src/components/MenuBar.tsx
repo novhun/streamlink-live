@@ -269,7 +269,7 @@ export function MenuBar() {
       <h1 className="flex items-center gap-2 font-semibold whitespace-nowrap">
         <img src={logoMark} alt="" className="size-5 shrink-0 rounded" />
         <span>
-          StreamLink Live v1.0.0 <span className="font-normal text-muted">• Local Network Streamer</span>
+          StreamLink Live v1.0.1 <span className="font-normal text-muted">• Local Network Streamer</span>
         </span>
       </h1>
       <nav aria-label="Main menu" className="no-drag flex">
