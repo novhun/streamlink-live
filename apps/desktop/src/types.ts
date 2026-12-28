@@ -1,4 +1,4 @@
-export type SourceType = 'display' | 'window' | 'wificam' | 'ipcam' | 'webcam' | 'image' | 'text' | 'browser' | 'scene';
+export type SourceType = 'display' | 'window' | 'wificam' | 'ipcam' | 'webcam' | 'image' | 'media' | 'text' | 'browser' | 'scene';
 
 export interface Crop {
   left: number;
@@ -20,6 +20,7 @@ export interface Transform {
 }
 
 export type EffectPreset = 'none' | 'vivid' | 'warm' | 'cool' | 'cinema' | 'bw' | 'vintage' | 'soft' | 'neon' | 'lightSweep';
+export type AnimationType = 'none' | 'float' | 'pulse' | 'bounce' | 'shake' | 'spin' | 'swing' | 'slideLeft' | 'slideRight' | 'fadeLoop';
 
 export interface SourceEffects {
   preset: EffectPreset;
@@ -41,6 +42,9 @@ export interface SourceEffects {
   lightSweepWidth: number;
   lightSweepIntensity: number;
   lightSweepSpeed: number;
+  animation: AnimationType;
+  animationSpeed: number;
+  animationIntensity: number;
 }
 
 export interface CaptureSettings {
@@ -68,6 +72,18 @@ export interface IpCameraSettings {
 export interface ImageSettings {
   asset: string | null;
   fileName: string;
+  loop: boolean;
+}
+
+export interface MediaSettings {
+  asset: string | null;
+  fileName: string;
+  kind: 'video' | 'audio';
+  loop: boolean;
+  volume: number;
+  muted: boolean;
+  playbackRate: number;
+  restartOnShow: boolean;
 }
 
 export interface TextSettings {
@@ -97,6 +113,7 @@ export interface SettingsByType {
   ipcam: IpCameraSettings;
   webcam: WebcamSettings;
   image: ImageSettings;
+  media: MediaSettings;
   text: TextSettings;
   browser: BrowserSettings;
   scene: SceneSourceSettings;
@@ -211,6 +228,12 @@ export interface CameraStream {
   url: string;
   width: number;
   height: number;
+}
+
+export interface ProfileSummary {
+  id: string;
+  name: string;
+  updatedAt: string;
 }
 
 export interface BackendInfo {

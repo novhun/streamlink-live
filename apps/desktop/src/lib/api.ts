@@ -1,5 +1,5 @@
 import type { BackendEndpoint } from '../../electron/shared';
-import type { BackendInfo, CameraStream, FoundCamera, OutputKind, OutputSnapshot } from '../types';
+import type { BackendInfo, CameraStream, FoundCamera, OutputKind, OutputSnapshot, ProfileSummary } from '../types';
 
 let endpoint: BackendEndpoint | null = null;
 
@@ -41,12 +41,40 @@ export const api = {
   rotatePairing: () => json<BackendInfo>(request('/api/pairing/rotate', { method: 'POST' })),
   loadConfig: async () => (await json<{ config: unknown }>(request('/api/config'))).config,
   saveConfig: (config: unknown) => request('/api/config', { method: 'PUT', body: JSON.stringify(config) }),
+  listProfiles: () => json<{ activeId: string; profiles: ProfileSummary[] }>(request('/api/profiles')),
+  createProfile: (name: string, config: unknown | null, activate = true) =>
+    json<{ profile: ProfileSummary; activeId: string; profiles: ProfileSummary[]; config: unknown }>(
+      request('/api/profiles', { method: 'POST', body: JSON.stringify({ name, config, activate }) }),
+    ),
+  getProfile: (id: string) =>
+    json<{ profile: ProfileSummary; config: unknown }>(request(`/api/profiles/${encodeURIComponent(id)}`)),
+  renameProfile: (id: string, name: string) =>
+    json<{ activeId: string; profiles: ProfileSummary[] }>(
+      request(`/api/profiles/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ name }) }),
+    ),
+  activateProfile: (id: string) =>
+    json<{ activeId: string; profiles: ProfileSummary[]; config: unknown }>(
+      request(`/api/profiles/${encodeURIComponent(id)}/activate`, { method: 'POST' }),
+    ),
+  deleteProfile: (id: string) =>
+    json<{ activeId: string; profiles: ProfileSummary[]; config: unknown }>(
+      request(`/api/profiles/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    ),
   uploadImage: async (file: File) => {
     const body = new FormData();
     body.append('file', file);
     return (await json<{ asset: string }>(request('/api/assets', { method: 'POST', body }))).asset;
   },
   image: async (asset: string) => (await request(`/api/assets/${encodeURIComponent(asset)}`)).blob(),
+  uploadMedia: async (file: File) => {
+    const body = new FormData();
+    body.append('file', file);
+    return json<{ asset: string; kind: 'video' | 'audio' }>(request('/api/media', { method: 'POST', body }));
+  },
+  mediaUrl: (asset: string) => {
+    if (!endpoint) return '';
+    return `${endpoint.url}/api/media/${encodeURIComponent(asset)}?token=${encodeURIComponent(endpoint.token)}`;
+  },
   findCameras: async () => (await json<{ cameras: FoundCamera[] }>(request('/api/cameras'))).cameras,
   cameraStreams: async (service: string, username: string, password: string) => {
     const body = JSON.stringify({ service, username, password });

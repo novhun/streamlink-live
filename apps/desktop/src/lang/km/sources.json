@@ -29,7 +29,8 @@
   "type_wificam": "កាមេរ៉ា Wi-Fi (ទូរសព្ទ)",
   "type_ipcam": "កាមេរ៉ាបណ្ដាញ (ONVIF/RTSP)",
   "type_webcam": "កាមេរ៉ាវែបខេម",
-  "type_image": "រូបភាព / ឡូហ្គោ",
+  "type_image": "រូបភាព / GIF",
+  "type_media": "វីដេអូ / សំឡេង",
   "type_text": "អក្សរត្រួតលើ",
   "type_browser": "ទំព័រវេបសាយ",
   "type_scene": "ឈុតឆាក (Scene)"

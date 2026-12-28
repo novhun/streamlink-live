@@ -29,7 +29,8 @@
   "type_wificam": "Wi-Fi Camera (Phone)",
   "type_ipcam": "Network Camera",
   "type_webcam": "Local Webcam",
-  "type_image": "Logo Overlay",
+  "type_image": "Logo / GIF Overlay",
+  "type_media": "Video / Audio",
   "type_text": "Text Overlay",
   "type_browser": "Browser Overlay",
   "type_scene": "Scene (Nested)"

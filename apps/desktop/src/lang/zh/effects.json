@@ -29,5 +29,18 @@
   "sweepWidth": "光束宽度",
   "sweepIntensity": "光照强度",
   "sweepSpeed": "扫光速度",
+  "animation": "动画效果",
+  "animationSpeed": "动画速度",
+  "animationIntensity": "动画幅度",
+  "anim_none": "无",
+  "anim_float": "悬浮",
+  "anim_pulse": "呼吸脉冲",
+  "anim_bounce": "弹跳",
+  "anim_shake": "抖动",
+  "anim_spin": "旋转",
+  "anim_swing": "摇摆",
+  "anim_slideLeft": "向左滚动",
+  "anim_slideRight": "向右滚动",
+  "anim_fadeLoop": "淡入淡出循环",
   "resetEffects": "重置特效"
 }

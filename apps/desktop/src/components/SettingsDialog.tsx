@@ -486,6 +486,8 @@ const CONTENT: Record<SettingsTab, () => React.JSX.Element> = {
 export function SettingsDialog({ initialTab = 'stream', onClose }: { initialTab?: SettingsTab; onClose: () => void }) {
   const t = useT('settings');
   const tCommon = useT('common');
+  const tProf = useT('profiles');
+  const openDialog = useStudioStore((state) => state.openDialog);
   const [tab, setTab] = useState(initialTab);
   const busy = useOutputsBusy();
   const Content = CONTENT[tab];
@@ -495,9 +497,12 @@ export function SettingsDialog({ initialTab = 'stream', onClose }: { initialTab?
       width="max-w-2xl"
       onClose={onClose}
       footer={
-        <Button tone="primary" onClick={onClose}>
-          {tCommon('done')}
-        </Button>
+        <>
+          <Button onClick={() => openDialog({ kind: 'profiles' })}>{tProf('manage')}</Button>
+          <Button tone="primary" onClick={onClose}>
+            {tCommon('done')}
+          </Button>
+        </>
       }
     >
       <div className="flex min-h-80 gap-5">

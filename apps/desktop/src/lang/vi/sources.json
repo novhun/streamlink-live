@@ -29,7 +29,8 @@
   "type_wificam": "Camera Wi-Fi (Điện thoại)",
   "type_ipcam": "Camera mạng",
   "type_webcam": "Webcam máy tính",
-  "type_image": "Ảnh / Logo",
+  "type_image": "Ảnh / GIF / Logo",
+  "type_media": "Video / Âm thanh",
   "type_text": "Chữ hiển thị",
   "type_browser": "Trình duyệt web",
   "type_scene": "Cảnh (Lồng nhau)"

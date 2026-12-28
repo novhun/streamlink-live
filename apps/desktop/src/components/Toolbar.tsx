@@ -6,7 +6,10 @@ import {
   ChevronDown,
   Circle,
   Columns2,
+  Download,
   ExternalLink,
+  Film,
+  FolderKanban,
   Globe,
   Image,
   Keyboard,
@@ -30,10 +33,12 @@ import {
   Sun,
   Type,
   Undo2,
+  Upload,
 } from 'lucide-react';
 import { LOCALES, useT } from '../lang';
 import { isPortraitResolution } from '../lib/geometry';
 import { toggleOutput } from '../lib/outputs';
+import { exportProfile, importProfile, switchProfile } from '../lib/profiles';
 import { isOutputActive, useRuntimeStore } from '../store/useRuntimeStore';
 import { selectedSource, useStudioStore } from '../store/useStudioStore';
 import type { ThemeMode } from '../types';
@@ -55,9 +60,13 @@ export function Toolbar() {
   const t = useT('toolbar');
   const tCommon = useT('common');
   const tSrc = useT('sources');
+  const tProf = useT('profiles');
   const studio = useStudioStore();
   const outputs = useRuntimeStore((state) => state.outputs);
   const updates = useRuntimeStore((state) => state.updates);
+  const profiles = useRuntimeStore((state) => state.profiles);
+  const activeProfileId = useRuntimeStore((state) => state.activeProfileId);
+  const activeProfile = profiles.find((p) => p.id === activeProfileId);
   const multiviewWindow = useRuntimeStore((state) => state.multiviewWindow);
   const setMultiviewWindow = useRuntimeStore((state) => state.setMultiviewWindow);
   const source = selectedSource(studio);
@@ -135,6 +144,7 @@ export function Toolbar() {
           { label: tSrc('type_webcam'), icon: <Camera size={14} />, run: () => studio.addSource('webcam') },
           'separator',
           { label: tSrc('type_image'), icon: <Image size={14} />, run: () => studio.addSource('image') },
+          { label: tSrc('type_media'), icon: <Film size={14} />, run: () => studio.addSource('media') },
           { label: tSrc('type_text'), icon: <Type size={14} />, run: () => studio.addSource('text') },
           { label: tSrc('type_browser'), icon: <Globe size={14} />, run: () => studio.addSource('browser') },
           { label: tSrc('type_scene'), icon: <Layers size={14} />, run: () => studio.addSource('scene') },
@@ -206,6 +216,32 @@ export function Toolbar() {
       </IconButton>
 
       <span className="flex-1" />
+
+      {/* Profile switcher + Export/Import */}
+      <Menu
+        label={tProf('title')}
+        align="right"
+        trigger={
+          <span className="inline-flex max-w-36 items-center gap-1.5">
+            <FolderKanban size={14} className="shrink-0" />
+            <span className="truncate">{activeProfile?.name ?? tProf('defaultName')}</span>
+            <ChevronDown size={11} className="shrink-0 opacity-70" />
+          </span>
+        }
+        triggerClass="inline-flex h-7 items-center rounded-md border border-line bg-raised px-2 text-xs font-medium text-ink transition-colors duration-150 hover:border-edge"
+        entries={[
+          ...profiles.map((profile) => ({
+            label: profile.name,
+            checked: profile.id === activeProfileId,
+            disabled: busy && profile.id !== activeProfileId,
+            run: () => void switchProfile(profile.id),
+          })),
+          ...(profiles.length > 0 ? ['separator' as const] : []),
+          { label: tProf('manage'), icon: <FolderKanban size={14} />, run: () => studio.openDialog({ kind: 'profiles' }) },
+          { label: tProf('exportCurrent'), icon: <Download size={14} />, run: () => void exportProfile() },
+          { label: tProf('importProfile'), icon: <Upload size={14} />, disabled: busy, run: () => void importProfile() },
+        ]}
+      />
 
       {/* Theme & Language quick switchers */}
       <Menu

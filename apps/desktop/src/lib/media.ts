@@ -1,8 +1,9 @@
 import type { CaptureTarget } from '../../electron/shared';
 import { useRuntimeStore } from '../store/useRuntimeStore';
 import { useStudioStore } from '../store/useStudioStore';
-import type { CaptureSettings, IpCameraSettings, Scene, Source } from '../types';
+import type { CaptureSettings, ImageSettings, IpCameraSettings, MediaSettings, Scene, Source } from '../types';
 import { api, openSocket } from './api';
+import { audioEngine } from './audioEngine';
 import { errorText } from './format';
 
 export interface Picture {
@@ -17,6 +18,8 @@ interface Entry {
   failed: boolean;
   picture: () => Picture | null;
   cleanup: (() => void)[];
+  sync?: (source: Source, live: boolean) => void;
+  element?: HTMLMediaElement;
 }
 
 /** Sources with the same key share one capture. Null means "not set up yet". */
@@ -29,6 +32,8 @@ export function mediaKey(source: Source): string | null {
       return source.settings.deviceId ? `webcam:${source.settings.deviceId}` : null;
     case 'image':
       return source.settings.asset ? `image:${source.settings.asset}` : null;
+    case 'media':
+      return source.settings.asset ? `media:${source.id}:${source.settings.asset}` : null;
     case 'browser': {
       const { url, width, height } = source.settings;
       return url ? `browser:${width}x${height}:${url}` : null;
@@ -98,7 +103,32 @@ class MediaManager {
       if (entry) this.fail(entry, message);
     });
     navigator.mediaDevices.addEventListener('devicechange', () => this.retryFailed('webcam:'));
-    useStudioStore.subscribe((state) => state.scenes, (scenes) => this.reconcile(scenes), { fireImmediately: true });
+    useStudioStore.subscribe(
+      (state) => ({ scenes: state.scenes, activeSceneId: state.activeSceneId, previewSceneId: state.previewSceneId, studioMode: state.studioMode }),
+      ({ scenes }) => this.reconcile(scenes),
+      { fireImmediately: true },
+    );
+  }
+
+  toggleMediaPlay(sourceId: string): void {
+    const entry = [...this.entries.values()].find((item) => item.key.startsWith(`media:${sourceId}:`));
+    const el = entry?.element;
+    if (!el) return;
+    if (el.paused) void el.play().catch(() => undefined);
+    else el.pause();
+  }
+
+  restartMedia(sourceId: string): void {
+    const entry = [...this.entries.values()].find((item) => item.key.startsWith(`media:${sourceId}:`));
+    const el = entry?.element;
+    if (!el) return;
+    el.currentTime = 0;
+    void el.play().catch(() => undefined);
+  }
+
+  isMediaPaused(sourceId: string): boolean {
+    const entry = [...this.entries.values()].find((item) => item.key.startsWith(`media:${sourceId}:`));
+    return entry?.element ? entry.element.paused : true;
   }
 
   setPhoneStream(slot: number, stream: MediaStream | null): void {
@@ -130,14 +160,37 @@ class MediaManager {
   }
 
   private reconcile(scenes: Scene[]): void {
-    const wanted = new Map<string, Source>();
-    for (const source of scenes.flatMap((scene) => scene.sources)) {
-      const key = mediaKey(source);
-      if (key && source.type !== 'wificam') wanted.set(key, source);
+    const state = useStudioStore.getState();
+    // Compute all scenes currently active (including nested scenes inside the active scene).
+    const activeSceneIds = new Set<string>([state.activeSceneId]);
+    const queue = [state.activeSceneId];
+    while (queue.length > 0) {
+      const id = queue.pop()!;
+      const scene = scenes.find((s) => s.id === id);
+      if (!scene) continue;
+      for (const src of scene.sources) {
+        if (src.visible && src.type === 'scene' && src.settings.sceneId && !activeSceneIds.has(src.settings.sceneId)) {
+          activeSceneIds.add(src.settings.sceneId);
+          queue.push(src.settings.sceneId);
+        }
+      }
+    }
+
+    const wanted = new Map<string, { source: Source; live: boolean }>();
+    for (const scene of scenes) {
+      const inActive = activeSceneIds.has(scene.id);
+      for (const source of scene.sources) {
+        const key = mediaKey(source);
+        if (!key || source.type === 'wificam') continue;
+        const live = inActive && source.visible;
+        const prev = wanted.get(key);
+        wanted.set(key, { source, live: Boolean(prev?.live || live) });
+      }
     }
     for (const [key, entry] of [...this.entries]) if (!wanted.has(key)) this.dispose(entry);
-    for (const [key, source] of wanted) {
+    for (const [key, { source, live }] of wanted) {
       const entry = this.entries.get(key) ?? this.open(key, source);
+      entry.sync?.(source, live);
       // A second source can start to use media that is already open.
       const picture = entry.picture();
       if (picture) this.adoptSize(key, picture.width, picture.height, scenes);
@@ -168,13 +221,10 @@ class MediaManager {
       }
       case 'ipcam':
         return this.openIpCamera(entry, source.settings);
-      case 'image': {
-        const bitmap = await createImageBitmap(await api.image(source.settings.asset ?? ''));
-        if (entry.disposed) return bitmap.close();
-        entry.cleanup.push(() => bitmap.close());
-        entry.picture = () => ({ image: bitmap, width: bitmap.width, height: bitmap.height });
-        return this.ready(entry.key, bitmap.width, bitmap.height);
-      }
+      case 'image':
+        return this.openImage(entry, source.settings);
+      case 'media':
+        return this.openMediaFile(entry, source.settings);
       case 'browser': {
         const { url, width, height } = source.settings;
         const canvas = document.createElement('canvas');
@@ -188,6 +238,144 @@ class MediaManager {
         return window.streamlink.openBrowserSource(entry.key, url, width, height);
       }
     }
+  }
+
+  /** Decodes static images AND animated GIF/WebP files with frame-accurate loop playback. */
+  private async openImage(entry: Entry, settings: ImageSettings): Promise<void> {
+    const blob = await api.image(settings.asset ?? '');
+    if (entry.disposed) return;
+
+    const ImageDecoderCtor = (globalThis as unknown as {
+      ImageDecoder?: new (init: { data: BufferSource; type: string }) => {
+        tracks: { ready: Promise<void>; selectedTrack: { frameCount: number } | null };
+        decode(opts: { frameIndex: number }): Promise<{ image: VideoFrame }>;
+        close(): void;
+      };
+    }).ImageDecoder;
+
+    const canDecodeAnimated =
+      ImageDecoderCtor && (blob.type === 'image/gif' || blob.type === 'image/webp');
+
+    if (canDecodeAnimated) {
+      try {
+        const decoder = new ImageDecoderCtor({ data: await blob.arrayBuffer(), type: blob.type });
+        await decoder.tracks.ready;
+        const count = decoder.tracks.selectedTrack?.frameCount ?? 1;
+        if (count > 1) {
+          const frames: { bitmap: ImageBitmap; durationMs: number }[] = [];
+          const limit = Math.min(count, 300);
+          for (let i = 0; i < limit; i += 1) {
+            if (entry.disposed) {
+              frames.forEach((f) => f.bitmap.close());
+              decoder.close();
+              return;
+            }
+            const { image } = await decoder.decode({ frameIndex: i });
+            const durationMs = Math.max(20, Math.round((image.duration ?? 80_000) / 1000));
+            const bitmap = await createImageBitmap(image);
+            image.close();
+            frames.push({ bitmap, durationMs });
+          }
+          decoder.close();
+          if (entry.disposed) {
+            frames.forEach((f) => f.bitmap.close());
+            return;
+          }
+          const totalMs = frames.reduce((sum, f) => sum + f.durationMs, 0) || 1;
+          let startedAt = performance.now();
+          let loop = settings.loop !== false;
+          entry.sync = (src) => {
+            if (src.type === 'image') {
+              const nextLoop = src.settings.loop !== false;
+              if (nextLoop && !loop) startedAt = performance.now();
+              loop = nextLoop;
+            }
+          };
+          entry.cleanup.push(() => frames.forEach((f) => f.bitmap.close()));
+          entry.picture = () => {
+            const elapsed = performance.now() - startedAt;
+            const pos = loop ? elapsed % totalMs : Math.min(elapsed, totalMs - 1);
+            let acc = 0;
+            for (const f of frames) {
+              acc += f.durationMs;
+              if (pos < acc) return { image: f.bitmap, width: f.bitmap.width, height: f.bitmap.height };
+            }
+            const last = frames[frames.length - 1]!;
+            return { image: last.bitmap, width: last.bitmap.width, height: last.bitmap.height };
+          };
+          const first = frames[0]!;
+          return this.ready(entry.key, first.bitmap.width, first.bitmap.height);
+        }
+        decoder.close();
+      } catch {
+        // Fall through to single-frame createImageBitmap below.
+      }
+    }
+
+    const bitmap = await createImageBitmap(blob);
+    if (entry.disposed) return bitmap.close();
+    entry.cleanup.push(() => bitmap.close());
+    entry.picture = () => ({ image: bitmap, width: bitmap.width, height: bitmap.height });
+    return this.ready(entry.key, bitmap.width, bitmap.height);
+  }
+
+  /** Plays local video (MP4/WebM/MOV) or audio (MP3/WAV/OGG/M4A) files with loop & audio mix support. */
+  private openMediaFile(entry: Entry, settings: MediaSettings): void {
+    const url = api.mediaUrl(settings.asset ?? '');
+    if (!url) return this.fail(entry, 'Media file URL is unavailable.');
+    const isAudio = settings.kind === 'audio';
+    const element: HTMLMediaElement = isAudio ? document.createElement('audio') : document.createElement('video');
+    element.crossOrigin = 'anonymous';
+    element.preload = 'auto';
+    element.loop = settings.loop;
+    element.playbackRate = settings.playbackRate || 1;
+    if (!isAudio) (element as HTMLVideoElement).playsInline = true;
+    element.src = url;
+    entry.element = element;
+
+    audioEngine.setMediaElement(entry.key, element, settings.volume, settings.muted);
+
+    let wasLive = false;
+    entry.sync = (src, live) => {
+      if (src.type !== 'media') return;
+      const s = src.settings;
+      element.loop = s.loop;
+      element.playbackRate = s.playbackRate || 1;
+      audioEngine.updateMediaGain(entry.key, s.volume, s.muted || !live);
+      if (live && !wasLive) {
+        if (s.restartOnShow) element.currentTime = 0;
+        void element.play().catch(() => undefined);
+      } else if (!live && wasLive) {
+        element.pause();
+      }
+      wasLive = live;
+    };
+
+    entry.cleanup.push(() => {
+      audioEngine.setMediaElement(entry.key, null);
+      element.pause();
+      element.removeAttribute('src');
+      element.load();
+    });
+
+    if (!isAudio) {
+      const video = element as HTMLVideoElement;
+      entry.picture = () => videoPicture(video);
+      video.addEventListener('loadeddata', () => {
+        if (!entry.disposed) this.ready(entry.key, video.videoWidth || 1280, video.videoHeight || 720);
+      });
+    } else {
+      entry.picture = () => null;
+      element.addEventListener('loadeddata', () => {
+        if (!entry.disposed) useRuntimeStore.getState().setMedia(entry.key, { state: 'ready' });
+      });
+    }
+
+    element.addEventListener('error', () => {
+      if (!entry.disposed) this.fail(entry, 'This media file format could not be played.');
+    });
+
+    void element.play().catch(() => undefined);
   }
 
   private async openCapture(entry: Entry, kind: 'display' | 'window', settings: CaptureSettings): Promise<void> {

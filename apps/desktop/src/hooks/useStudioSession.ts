@@ -41,7 +41,8 @@ async function startStudio(): Promise<void> {
   compositor.start();
   await connectBackend();
   useStudioStore.getState().load(await api.loadConfig());
-  useRuntimeStore.setState({ info: await api.info() });
+  const [info, profileList] = await Promise.all([api.info(), api.listProfiles()]);
+  useRuntimeStore.setState({ info, activeProfileId: profileList.activeId, profiles: profileList.profiles });
   mediaManager.start();
   audioEngine.start();
   saveOnChange();

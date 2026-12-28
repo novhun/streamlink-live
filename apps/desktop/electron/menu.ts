@@ -53,6 +53,7 @@ const DEFAULT_STATE: NativeMenuState = {
   phoneMuted: false,
   scenes: [],
   phones: [],
+  profiles: [],
 };
 
 const SOURCE_ITEMS: { type: Extract<MenuCommand, { type: 'add-source' }>['sourceType']; label: string; icon: string }[] = [
@@ -61,7 +62,8 @@ const SOURCE_ITEMS: { type: Extract<MenuCommand, { type: 'add-source' }>['source
   { type: 'wificam', label: 'Wi-Fi Camera (Phone)', icon: 'NSNetwork' },
   { type: 'ipcam', label: 'Network Camera', icon: 'NSBonjour' },
   { type: 'webcam', label: 'Local Webcam', icon: 'NSQuickLookTemplate' },
-  { type: 'image', label: 'Logo Overlay', icon: 'NSColorPanel' },
+  { type: 'image', label: 'Logo / GIF Overlay', icon: 'NSColorPanel' },
+  { type: 'media', label: 'Video / Audio', icon: 'NSQuickLookTemplate' },
   { type: 'text', label: 'Text Overlay', icon: 'NSFontPanel' },
   { type: 'browser', label: 'Browser Overlay', icon: 'NSNetwork' },
   { type: 'scene', label: 'Scene (Nested)', icon: 'NSListViewTemplate' },
@@ -127,6 +129,23 @@ export function buildNativeMenu(
       label: 'File',
       submenu: [
         { label: 'Settings', icon: macIcon('NSPreferencesGeneral'), submenu: settingsSubmenu },
+        {
+          label: 'Profiles',
+          icon: macIcon('NSUserAccounts'),
+          submenu: [
+            item('Manage Profiles…', { type: 'profiles-manage' }, { macIconName: 'NSActionTemplate' }),
+            item('Export Current Profile…', { type: 'profile-export' }, { macIconName: 'NSShareTemplate' }),
+            item('Import Profile…', { type: 'profile-import' }, { macIconName: 'NSAddTemplate', enabled: !busy }),
+            ...(s.profiles.length > 0
+              ? [
+                  { type: 'separator' as const },
+                  ...s.profiles.map((profile) =>
+                    item(profile.name, { type: 'profile-switch', id: profile.id }, { type: 'radio', checked: profile.active, enabled: !busy }),
+                  ),
+                ]
+              : []),
+          ],
+        },
         item('Open Recordings Folder', { type: 'open-recordings' }, { enabled: s.hasFolder, macIconName: 'NSFolder' }),
         { type: 'separator' },
         { label: 'Quit', accelerator: 'CmdOrCtrl+Q', click: onQuit },

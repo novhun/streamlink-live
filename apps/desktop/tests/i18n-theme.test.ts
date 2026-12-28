@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LOCALES, translate, type LangNamespace } from '../src/lang/core';
+import { ANIMATION_TYPES, DEFAULT_EFFECTS, hasActiveEffects } from '../src/lib/effects';
 import { wouldCycleScene } from '../src/lib/sceneGraph';
 import { resolveTheme } from '../src/lib/theme';
 import type { Scene } from '../src/types';
@@ -66,5 +67,27 @@ describe('nested scene cycle detection', () => {
     expect(wouldCycleScene(scenes, 'b', 'a')).toBe(true);
     expect(wouldCycleScene(scenes, 'a', 'd')).toBe(false);
     expect(wouldCycleScene(scenes, 'c', 'd')).toBe(false);
+  });
+});
+
+describe('source animations & media i18n', () => {
+  it('detects active animations in hasActiveEffects', () => {
+    expect(hasActiveEffects(DEFAULT_EFFECTS)).toBe(false);
+    for (const anim of ANIMATION_TYPES) {
+      expect(hasActiveEffects({ ...DEFAULT_EFFECTS, animation: anim })).toBe(anim !== 'none');
+    }
+  });
+
+  it('includes animation and media source keys across all 5 locales', () => {
+    for (const locale of LOCALES) {
+      expect(translate(locale.code, 'sources', 'type_media')).not.toBe('type_media');
+      expect(translate(locale.code, 'effects', 'animation')).not.toBe('animation');
+      expect(translate(locale.code, 'effects', 'animationSpeed')).not.toBe('animationSpeed');
+      expect(translate(locale.code, 'effects', 'animationIntensity')).not.toBe('animationIntensity');
+      for (const anim of ANIMATION_TYPES) {
+        const key = `anim_${anim}`;
+        expect(translate(locale.code, 'effects', key)).not.toBe(key);
+      }
+    }
   });
 });

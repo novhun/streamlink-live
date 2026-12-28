@@ -12,7 +12,8 @@ export type LangNamespace =
   | 'settings'
   | 'effects'
   | 'transform'
-  | 'updates';
+  | 'updates'
+  | 'profiles';
 
 export interface LocaleInfo {
   code: LanguageCode;

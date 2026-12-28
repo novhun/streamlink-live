@@ -54,6 +54,7 @@ export interface NativeMenuState {
   phoneMuted: boolean;
   scenes: { id: string; name: string; selected: boolean }[];
   phones: { slot: number; name: string }[];
+  profiles: { id: string; name: string; active: boolean }[];
 }
 
 export interface ReleaseAsset {
@@ -87,7 +88,7 @@ export type MenuCommand =
   | { type: 'open-recordings' }
   | { type: 'undo' }
   | { type: 'redo' }
-  | { type: 'add-source'; sourceType: 'display' | 'window' | 'wificam' | 'ipcam' | 'webcam' | 'image' | 'text' | 'browser' | 'scene' }
+  | { type: 'add-source'; sourceType: 'display' | 'window' | 'wificam' | 'ipcam' | 'webcam' | 'image' | 'media' | 'text' | 'browser' | 'scene' }
   | { type: 'source-rename' }
   | { type: 'source-settings' }
   | { type: 'source-effects' }
@@ -117,6 +118,10 @@ export type MenuCommand =
   | { type: 'wifi-new-code' }
   | { type: 'wifi-certificate' }
   | { type: 'wifi-disconnect'; slot: number }
+  | { type: 'profiles-manage' }
+  | { type: 'profile-switch'; id: string }
+  | { type: 'profile-export' }
+  | { type: 'profile-import' }
   | { type: 'check-updates' }
   | { type: 'help' };
 
@@ -131,6 +136,8 @@ export interface DesktopBridge {
   /** Runs `window.startLoopback()` as if the person had clicked. */
   runLoopback(): Promise<void>;
   chooseFolder(current: string): Promise<string | null>;
+  saveProfileFile(defaultName: string, content: string): Promise<string | null>;
+  openProfileFile(): Promise<{ fileName: string; content: string } | null>;
   openFolder(path: string): Promise<void>;
   showFile(path: string): Promise<void>;
   openBrowserSource(id: string, url: string, width: number, height: number): Promise<void>;

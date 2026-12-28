@@ -1,0 +1,20 @@
+{
+  "title": "配置文件",
+  "defaultName": "默认",
+  "manage": "管理配置文件…",
+  "subtitle": "每个配置文件都会完整保存所有场景、来源、特效、混音器、快捷键、外观主题与推流设置。可随时导出备份或在另一台电脑导入。",
+  "busyHint": "请先停止推流和录制，再切换、新建或导入配置文件。",
+  "newProfilePlaceholder": "新配置文件名称（例如：Facebook 竖屏、YouTube 游戏）…",
+  "create": "新建",
+  "copyCurrent": "复制当前场景与设置",
+  "includeStreamKey": "导出时包含推流密钥",
+  "savedProfiles": "已保存的配置 ({count})",
+  "active": "当前使用",
+  "switch": "切换",
+  "rename": "重命名",
+  "duplicate": "复制",
+  "export": "导出配置",
+  "exportCurrent": "导出当前配置…",
+  "importProfile": "导入配置…",
+  "delete": "删除"
+}

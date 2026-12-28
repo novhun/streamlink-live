@@ -29,7 +29,8 @@
   "type_wificam": "ກ້ອງ Wi-Fi (ໂທລະສັບ)",
   "type_ipcam": "ກ້ອງເຄືອຂ່າຍ",
   "type_webcam": "ກ້ອງເວັບແຄມ",
-  "type_image": "ຮູບພາບ / ໂລໂກ້",
+  "type_image": "ຮູບພາບ / GIF",
+  "type_media": "ວິດີໂອ / ສຽງ",
   "type_text": "ຂໍ້ຄວາມ",
   "type_browser": "ເວັບບຣາວເຊີ",
   "type_scene": "ສາກ (Scene)"

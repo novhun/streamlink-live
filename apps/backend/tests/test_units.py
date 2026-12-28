@@ -8,6 +8,7 @@ from cert_gen import ensure_certificates
 from config_store import ConfigStore
 from ffmpeg_ctrl import FFmpegBuild, FFmpegError, OutputSettings, StatsParser, encoder_args, recording_path, resolve_encoder, stream_command, stream_url
 from network import LanAddress, pick_lan_address
+from profile_store import ProfileStore
 
 
 def test_certificate_covers_ip_and_follows_changes(tmp_path):
@@ -122,3 +123,30 @@ def test_preferred_address(monkeypatch):
     assert pick_lan_address("1.1.1.1").ip == "192.168.1.5"
     found.clear()
     assert pick_lan_address().interface == "offline"
+
+
+def test_profile_store_lifecycle(tmp_path):
+    legacy = ConfigStore(tmp_path / "config.json")
+    legacy.save({"scenes": [{"id": "s1", "name": "Original"}]})
+    store = ProfileStore(tmp_path, legacy)
+
+    listed = store.list_profiles()
+    assert listed["activeId"] == "default"
+    assert len(listed["profiles"]) == 1
+    assert store.load_active() == {"scenes": [{"id": "s1", "name": "Original"}]}
+
+    created = store.create_profile("Facebook 9:16", {"scenes": [{"id": "s2", "name": "Portrait"}]})
+    fb_id = created["profile"]["id"]
+    assert created["activeId"] == fb_id
+    assert store.load_active() == {"scenes": [{"id": "s2", "name": "Portrait"}]}
+
+    store.rename_profile(fb_id, "Facebook Live")
+    assert any(p["name"] == "Facebook Live" for p in store.list_profiles()["profiles"])
+
+    back = store.activate_profile("default")
+    assert back["config"] == {"scenes": [{"id": "s1", "name": "Original"}]}
+
+    deleted = store.delete_profile(fb_id)
+    assert len(deleted["profiles"]) == 1
+    with pytest.raises(ValueError):
+        store.delete_profile("default")

@@ -40,10 +40,13 @@ function placeholderText(source: Source): string | null {
   }
   const { phones, media } = useRuntimeStore.getState();
   if (source.type === 'wificam' && !phones[source.settings.slot]?.stream) return `Camera ${source.settings.slot}: scan the QR code with a phone`;
-  if (source.type === 'ipcam') {
+  if (source.type === 'ipcam' || source.type === 'media') {
     const status = media[mediaKey(source) ?? ''];
-    if (status?.state === 'loading') return `${source.name}: connecting`;
+    if (status?.state === 'loading') return `${source.name}: ${source.type === 'media' ? 'loading' : 'connecting'}`;
     if (status?.state === 'error') return `${source.name}: ${status.message}`;
+    if (source.type === 'media' && source.settings.kind === 'audio') {
+      return `♫ ${source.settings.fileName || source.name}${source.settings.loop ? ' · Loop' : ''}`;
+    }
   }
   return null;
 }

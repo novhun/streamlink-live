@@ -1,0 +1,20 @@
+{
+  "title": "Hồ sơ (Profiles)",
+  "defaultName": "Mặc định",
+  "manage": "Quản lý hồ sơ…",
+  "subtitle": "Mỗi hồ sơ lưu toàn bộ cảnh, nguồn, hiệu ứng, bộ trộn âm thanh, phím tắt, giao diện và cài đặt phát sóng. Bạn có thể xuất hoặc nhập trên máy khác.",
+  "busyHint": "Dừng phát trực tiếp và ghi hình trước khi chuyển, tạo hoặc nhập hồ sơ.",
+  "newProfilePlaceholder": "Tên hồ sơ mới (vd: Facebook 9:16, YouTube Gaming)…",
+  "create": "Tạo mới",
+  "copyCurrent": "Sao chép cảnh & cài đặt hiện tại",
+  "includeStreamKey": "Bao gồm khóa luồng khi xuất",
+  "savedProfiles": "Hồ sơ đã lưu ({count})",
+  "active": "Đang dùng",
+  "switch": "Chuyển",
+  "rename": "Đổi tên",
+  "duplicate": "Nhân bản",
+  "export": "Xuất hồ sơ",
+  "exportCurrent": "Xuất hồ sơ hiện tại…",
+  "importProfile": "Nhập hồ sơ…",
+  "delete": "Xóa"
+}

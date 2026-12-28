@@ -131,10 +131,65 @@ const FIT: Record<Source['type'], Fit> = {
   ipcam: 'cover',
   webcam: 'cover',
   image: 'stretch',
+  media: 'contain',
   text: 'stretch',
   browser: 'stretch',
   scene: 'stretch',
 };
+
+interface AnimationDelta {
+  dx: number;
+  dy: number;
+  scale: number;
+  rotation: number;
+  opacityMul: number;
+}
+
+const NO_ANIM: AnimationDelta = { dx: 0, dy: 0, scale: 1, rotation: 0, opacityMul: 1 };
+
+export function computeAnimation(effects: SourceEffects | undefined, box: Rect, canvas: Size, now: number): AnimationDelta {
+  const kind = effects?.animation;
+  if (!kind || kind === 'none') return NO_ANIM;
+  const speed = Math.max(0.1, effects.animationSpeed || 1);
+  const strength = Math.max(0.1, Math.min(1, (effects.animationIntensity ?? 50) / 100));
+  const t = (now / 1000) * speed;
+
+  switch (kind) {
+    case 'float':
+      return { ...NO_ANIM, dy: Math.sin(t * 2.4) * (28 * strength) };
+    case 'pulse':
+      return { ...NO_ANIM, scale: 1 + Math.sin(t * 3.0) * (0.14 * strength) };
+    case 'bounce': {
+      const wave = Math.abs(Math.sin(t * 3.2));
+      return { ...NO_ANIM, dy: -wave * (48 * strength), scale: 1 + (1 - wave) * (0.04 * strength) };
+    }
+    case 'shake':
+      return {
+        ...NO_ANIM,
+        dx: Math.sin(t * 28) * (12 * strength),
+        dy: Math.cos(t * 23) * (6 * strength),
+        rotation: Math.sin(t * 25) * (0.05 * strength),
+      };
+    case 'spin':
+      return { ...NO_ANIM, rotation: (t * Math.PI * 0.8 * (0.5 + strength)) % (Math.PI * 2) };
+    case 'swing':
+      return { ...NO_ANIM, rotation: Math.sin(t * 2.5) * (0.28 * strength) };
+    case 'slideLeft': {
+      const span = canvas.width + box.width;
+      const offset = ((t * (180 + 260 * strength)) % span);
+      return { ...NO_ANIM, dx: canvas.width - box.x - offset };
+    }
+    case 'slideRight': {
+      const span = canvas.width + box.width;
+      const offset = ((t * (180 + 260 * strength)) % span);
+      return { ...NO_ANIM, dx: -box.x - box.width + offset };
+    }
+    case 'fadeLoop':
+      return { ...NO_ANIM, opacityMul: 1 - strength * 0.85 * ((1 - Math.cos(t * 2.6)) / 2) };
+    default:
+      return NO_ANIM;
+  }
+}
 
 function pictureOf(
   source: Source,
@@ -182,10 +237,25 @@ function drawSource(
   const { source: from, target: to } = placeMedia(picture, transform, transform.crop, FIT[source.type]);
   if (from.width <= 0 || from.height <= 0) return;
 
+  const anim = computeAnimation(effects, to, size, now);
+  const effectiveOpacity = transform.opacity * anim.opacityMul;
+  if (effectiveOpacity <= 0) return;
+
+  const hasMotion = anim.dx !== 0 || anim.dy !== 0 || anim.scale !== 1 || anim.rotation !== 0;
+  if (hasMotion) {
+    const cx = to.x + to.width / 2;
+    const cy = to.y + to.height / 2;
+    context.save();
+    context.translate(cx + anim.dx, cy + anim.dy);
+    if (anim.rotation !== 0) context.rotate(anim.rotation);
+    if (anim.scale !== 1) context.scale(anim.scale, anim.scale);
+    context.translate(-cx, -cy);
+  }
+
   // Drop shadow behind the source shape (drawn before clipping so the shadow extends outside).
   if (effects?.shadow) {
     context.save();
-    context.globalAlpha = transform.opacity;
+    context.globalAlpha = effectiveOpacity;
     context.shadowColor = 'rgba(0, 0, 0, 0.72)';
     context.shadowBlur = 28;
     context.shadowOffsetX = 0;
@@ -199,7 +269,7 @@ function drawSource(
   }
 
   context.save();
-  context.globalAlpha = transform.opacity;
+  context.globalAlpha = effectiveOpacity;
   if (transform.radius > 0) {
     context.beginPath();
     context.roundRect(to.x, to.y, to.width, to.height, transform.radius);
@@ -235,7 +305,7 @@ function drawSource(
 
   if (effects && effects.borderWidth > 0) {
     context.save();
-    context.globalAlpha = transform.opacity;
+    context.globalAlpha = effectiveOpacity;
     context.strokeStyle = effects.borderColor;
     context.lineWidth = effects.borderWidth;
     const inset = effects.borderWidth / 2;
@@ -246,6 +316,10 @@ function drawSource(
       context.rect(to.x + inset, to.y + inset, Math.max(0, to.width - effects.borderWidth), Math.max(0, to.height - effects.borderWidth));
     }
     context.stroke();
+    context.restore();
+  }
+
+  if (hasMotion) {
     context.restore();
   }
 }

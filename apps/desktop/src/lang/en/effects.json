@@ -29,5 +29,18 @@
   "sweepWidth": "Sweep width",
   "sweepIntensity": "Sweep intensity",
   "sweepSpeed": "Sweep speed",
+  "animation": "Animation",
+  "animationSpeed": "Animation speed",
+  "animationIntensity": "Animation intensity",
+  "anim_none": "None",
+  "anim_float": "Float",
+  "anim_pulse": "Pulse",
+  "anim_bounce": "Bounce",
+  "anim_shake": "Shake",
+  "anim_spin": "Spin",
+  "anim_swing": "Swing",
+  "anim_slideLeft": "Slide Left",
+  "anim_slideRight": "Slide Right",
+  "anim_fadeLoop": "Fade Loop",
   "resetEffects": "Reset effects"
 }

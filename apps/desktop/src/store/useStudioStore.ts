@@ -30,6 +30,7 @@ export type Dialog =
   | { kind: 'effects'; sourceId: string }
   | { kind: 'certificate' }
   | { kind: 'updates' }
+  | { kind: 'profiles' }
   | { kind: 'help' };
 export type SettingsTab = 'stream' | 'video' | 'recording' | 'audio' | 'appearance' | 'camera' | 'hotkeys';
 
@@ -311,7 +312,9 @@ export const useStudioStore = create<StudioState>()(
               next.settings = { ...source.settings, ...settings } as Source['settings'];
               if (source.type === 'text') {
                 next.transform = resizeText(source.settings, next.settings as TextSettings, source.transform);
-              } else if (!isCamera(source.type)) {
+              } else if (source.type === 'image' || source.type === 'media') {
+                if ('asset' in settings && settings.asset !== source.settings.asset) next.autoSize = true;
+              } else if (!isCamera(source.type) && source.type !== 'scene') {
                 next.autoSize = true;
               }
             }

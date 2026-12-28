@@ -1,6 +1,6 @@
 import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeTheme, net, protocol, session, shell, systemPreferences } from 'electron';
-import { existsSync, statSync } from 'node:fs';
-import { join, normalize, sep } from 'node:path';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { basename, join, normalize, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BrowserSources } from './browserSources';
 import { buildNativeMenu } from './menu';
@@ -105,7 +105,7 @@ const CONTENT_POLICY = [
   "default-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
-  "media-src 'self' blob: mediastream:",
+  "media-src 'self' blob: mediastream: http://127.0.0.1:*",
   "worker-src 'self' blob:",
   'connect-src http://127.0.0.1:* ws://127.0.0.1:*',
   "object-src 'none'",
@@ -293,6 +293,29 @@ function registerIpc(): void {
       properties: ['openDirectory', 'createDirectory'],
     });
     return result.canceled ? null : (result.filePaths[0] ?? null);
+  });
+  handle('save-profile-file', async (defaultName: string, content: string) => {
+    if (!studio) return null;
+    const result = await dialog.showSaveDialog(studio, {
+      title: 'Export StreamLink Live Profile',
+      defaultPath: defaultName,
+      filters: [{ name: 'StreamLink Profile', extensions: ['streamlink.json', 'json'] }],
+    });
+    if (result.canceled || !result.filePath) return null;
+    writeFileSync(result.filePath, content, 'utf8');
+    return result.filePath;
+  });
+  handle('open-profile-file', async () => {
+    if (!studio) return null;
+    const result = await dialog.showOpenDialog(studio, {
+      title: 'Import StreamLink Live Profile',
+      properties: ['openFile'],
+      filters: [{ name: 'StreamLink Profile', extensions: ['json'] }],
+    });
+    const filePath = result.canceled ? undefined : result.filePaths[0];
+    if (!filePath || !existsSync(filePath)) return null;
+    if (statSync(filePath).size > 80 * 1024 * 1024) throw new Error('Profile file is too large (max 80 MB).');
+    return { fileName: basename(filePath), content: readFileSync(filePath, 'utf8') };
   });
   handle('open-folder', async (path: string) => {
     if (existsSync(path) && statSync(path).isDirectory()) await shell.openPath(path);

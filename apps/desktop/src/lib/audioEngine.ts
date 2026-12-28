@@ -27,6 +27,7 @@ class AudioEngine {
   private readonly output = this.context.createMediaStreamDestination();
   private readonly strips: Record<ChannelId, Strip>;
   private readonly phones = new Map<number, MediaStreamAudioSourceNode>();
+  private readonly mediaNodes = new Map<string, { source: MediaElementAudioSourceNode; gain: GainNode }>();
   private loopback: { resolve: (stream: MediaStream) => void; reject: (error: unknown) => void } | null = null;
 
   constructor() {
@@ -106,6 +107,33 @@ class AudioEngine {
       this.phones.set(slot, input);
     }
     useRuntimeStore.getState().setChannelStatus('phone', { state: this.phones.size > 0 ? 'ready' : 'off' });
+  }
+
+  /** Connects a Video/Audio source element into the studio master mix. */
+  setMediaElement(key: string, element: HTMLMediaElement | null, volume = 100, muted = false): void {
+    const existing = this.mediaNodes.get(key);
+    if (existing) {
+      existing.source.disconnect();
+      existing.gain.disconnect();
+      this.mediaNodes.delete(key);
+    }
+    if (!element) return;
+    try {
+      const source = this.context.createMediaElementSource(element);
+      const gain = this.context.createGain();
+      gain.gain.value = muted ? 0 : Math.max(0, Math.min(2, volume / 100));
+      source.connect(gain);
+      gain.connect(this.master);
+      this.mediaNodes.set(key, { source, gain });
+    } catch {
+      // Element already connected or unsupported; ignore cleanly.
+    }
+  }
+
+  updateMediaGain(key: string, volume: number, muted: boolean): void {
+    const node = this.mediaNodes.get(key);
+    if (!node) return;
+    this.ramp(node.gain.gain, muted ? 0 : Math.max(0, Math.min(2, volume / 100)));
   }
 
   /** The highest sample of the last 43 ms, in dB. */

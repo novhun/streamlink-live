@@ -3,6 +3,7 @@ import type { MenuCommand, NativeMenuState } from '../../electron/shared';
 import { copyCameraLink, newPairingCode } from '../components/MenuBar';
 import { isPortraitResolution } from '../lib/geometry';
 import { toggleOutput } from '../lib/outputs';
+import { exportProfile, importProfile, switchProfile } from '../lib/profiles';
 import { isOutputActive, phoneList, useRuntimeStore } from '../store/useRuntimeStore';
 import { activeScene, editScene, editSceneId, selectedSource, useStudioStore } from '../store/useStudioStore';
 import { disconnectPhone } from './useWebRTC';
@@ -44,6 +45,7 @@ function buildMenuState(): NativeMenuState {
     phoneMuted: studio.audio.phone.muted,
     scenes: studio.scenes.map((scene) => ({ id: scene.id, name: scene.name, selected: scene.id === sceneId })),
     phones: phoneList(runtime.phones).map(([slot, phone]) => ({ slot, name: phone.deviceName || `Phone ${slot}` })),
+    profiles: runtime.profiles.map((p) => ({ id: p.id, name: p.name, active: p.id === runtime.activeProfileId })),
   };
 }
 
@@ -159,6 +161,18 @@ function handleCommand(command: MenuCommand): void {
       break;
     case 'wifi-disconnect':
       disconnectPhone(command.slot);
+      break;
+    case 'profiles-manage':
+      studio.openDialog({ kind: 'profiles' });
+      break;
+    case 'profile-switch':
+      void switchProfile(command.id);
+      break;
+    case 'profile-export':
+      void exportProfile();
+      break;
+    case 'profile-import':
+      void importProfile();
       break;
     case 'check-updates':
       studio.openDialog({ kind: 'updates' });

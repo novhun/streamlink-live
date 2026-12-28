@@ -29,5 +29,18 @@
   "sweepWidth": "Độ rộng tia",
   "sweepIntensity": "Cường độ sáng",
   "sweepSpeed": "Tốc độ quét",
+  "animation": "Hoạt ảnh",
+  "animationSpeed": "Tốc độ hoạt ảnh",
+  "animationIntensity": "Cường độ hoạt ảnh",
+  "anim_none": "Không",
+  "anim_float": "Lơ lửng",
+  "anim_pulse": "Nhịp đập",
+  "anim_bounce": "Nảy",
+  "anim_shake": "Rung",
+  "anim_spin": "Xoay tròn",
+  "anim_swing": "Đung đưa",
+  "anim_slideLeft": "Trượt trái",
+  "anim_slideRight": "Trượt phải",
+  "anim_fadeLoop": "Mờ dần lặp",
   "resetEffects": "Đặt lại hiệu ứng"
 }

@@ -1,0 +1,20 @@
+{
+  "title": "Profiles",
+  "defaultName": "Default",
+  "manage": "Manage profiles…",
+  "subtitle": "Each profile saves all scenes, sources, effects, audio mixer, hotkeys, theme, and stream settings. Export a profile to back it up or import it on another computer.",
+  "busyHint": "Stop streaming and recording to switch, create, or import profiles.",
+  "newProfilePlaceholder": "New profile name (e.g. Facebook 9:16, YouTube Gaming)…",
+  "create": "Create",
+  "copyCurrent": "Copy current scenes & settings",
+  "includeStreamKey": "Include stream key on export",
+  "savedProfiles": "Saved profiles ({count})",
+  "active": "Active",
+  "switch": "Switch",
+  "rename": "Rename",
+  "duplicate": "Duplicate",
+  "export": "Export profile",
+  "exportCurrent": "Export current…",
+  "importProfile": "Import profile…",
+  "delete": "Delete"
+}

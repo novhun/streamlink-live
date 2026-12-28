@@ -5,9 +5,12 @@ import {
   Circle,
   Columns2,
   Copy,
+  Download,
   ExternalLink,
   Eye,
   EyeOff,
+  Film,
+  FolderKanban,
   FolderOpen,
   Globe,
   HardDrive,
@@ -46,6 +49,7 @@ import {
   Type,
   Undo2,
   Unlock,
+  Upload,
   Video,
   Volume2,
   VolumeX,
@@ -59,6 +63,7 @@ import { api } from '../lib/api';
 import { errorText } from '../lib/format';
 import { isPortraitResolution } from '../lib/geometry';
 import { toggleOutput } from '../lib/outputs';
+import { exportProfile, importProfile, switchProfile } from '../lib/profiles';
 import { isOutputActive, phoneList, useRuntimeStore } from '../store/useRuntimeStore';
 import { activeScene, editSceneId, selectedSource, useStudioStore } from '../store/useStudioStore';
 import type { ThemeMode } from '../types';
@@ -84,8 +89,11 @@ function useMenus(): { id: string; label: string; entries: MenuEntry[] }[] {
   const t = useT('menubar');
   const tCommon = useT('common');
   const tSrc = useT('sources');
+  const tProf = useT('profiles');
   const studio = useStudioStore();
   const outputs = useRuntimeStore((state) => state.outputs);
+  const profiles = useRuntimeStore((state) => state.profiles);
+  const activeProfileId = useRuntimeStore((state) => state.activeProfileId);
   const multiviewWindow = useRuntimeStore((state) => state.multiviewWindow);
   const setMultiviewWindow = useRuntimeStore((state) => state.setMultiviewWindow);
   const phones = useRuntimeStore((state) => state.phones);
@@ -127,6 +135,26 @@ function useMenus(): { id: string; label: string; entries: MenuEntry[] }[] {
             { label: t('settingsHotkeys'), icon: <Keyboard size={14} />, run: () => studio.openDialog({ kind: 'settings', tab: 'hotkeys' }) },
           ],
         },
+        {
+          label: tProf('title'),
+          icon: <FolderKanban size={14} />,
+          submenu: [
+            { label: tProf('manage'), icon: <FolderKanban size={14} />, run: () => studio.openDialog({ kind: 'profiles' }) },
+            { label: tProf('exportCurrent'), icon: <Download size={14} />, run: () => void exportProfile() },
+            { label: tProf('importProfile'), icon: <Upload size={14} />, disabled: busy, run: () => void importProfile() },
+            ...(profiles.length > 0
+              ? [
+                  'separator' as const,
+                  ...profiles.map((profile) => ({
+                    label: profile.name,
+                    checked: profile.id === activeProfileId,
+                    disabled: busy && profile.id !== activeProfileId,
+                    run: () => void switchProfile(profile.id),
+                  })),
+                ]
+              : []),
+          ],
+        },
         { label: t('openRecordingsFolder'), icon: <FolderOpen size={14} />, disabled: !folder, run: () => void window.streamlink.openFolder(folder) },
         'separator',
         { label: t('quit'), icon: <LogOut size={14} />, shortcut: 'Mod+Q', run: () => window.streamlink.quit() },
@@ -149,6 +177,7 @@ function useMenus(): { id: string; label: string; entries: MenuEntry[] }[] {
             { label: tSrc('type_ipcam'), icon: <Cctv size={14} />, run: () => studio.addSource('ipcam') },
             { label: tSrc('type_webcam'), icon: <Camera size={14} />, run: () => studio.addSource('webcam') },
             { label: tSrc('type_image'), icon: <Image size={14} />, run: () => studio.addSource('image') },
+            { label: tSrc('type_media'), icon: <Film size={14} />, run: () => studio.addSource('media') },
             { label: tSrc('type_text'), icon: <Type size={14} />, run: () => studio.addSource('text') },
             { label: tSrc('type_browser'), icon: <Globe size={14} />, run: () => studio.addSource('browser') },
             { label: tSrc('type_scene'), icon: <Layers size={14} />, run: () => studio.addSource('scene') },

@@ -1,4 +1,4 @@
-import type { EffectPreset, SourceEffects } from '../types';
+import type { AnimationType, EffectPreset, SourceEffects } from '../types';
 
 export const DEFAULT_EFFECTS: SourceEffects = {
   preset: 'none',
@@ -20,7 +20,23 @@ export const DEFAULT_EFFECTS: SourceEffects = {
   lightSweepWidth: 22,
   lightSweepIntensity: 75,
   lightSweepSpeed: 1,
+  animation: 'none',
+  animationSpeed: 1,
+  animationIntensity: 50,
 };
+
+export const ANIMATION_TYPES: readonly AnimationType[] = [
+  'none',
+  'float',
+  'pulse',
+  'bounce',
+  'shake',
+  'spin',
+  'swing',
+  'slideLeft',
+  'slideRight',
+  'fadeLoop',
+];
 
 export interface EffectPresetDef {
   id: EffectPreset;
@@ -60,7 +76,8 @@ export function hasActiveEffects(effects: SourceEffects | undefined): boolean {
     effects.vignette !== 0 ||
     effects.borderWidth > 0 ||
     effects.shadow ||
-    effects.lightSweep
+    effects.lightSweep ||
+    (effects.animation !== undefined && effects.animation !== 'none')
   );
 }
 

@@ -1,4 +1,4 @@
-import { AppWindow, ArrowDown, ArrowUp, Camera, Cctv, Copy, Eye, EyeOff, Globe, Image, Layers, Lock, type LucideIcon, Maximize, Minus, Monitor, Move, Pencil, Plus, Settings, Smartphone, Sparkles, Trash2, TriangleAlert, Type, Unlock } from 'lucide-react';
+import { AppWindow, ArrowDown, ArrowUp, Camera, Cctv, Copy, Eye, EyeOff, Film, Globe, Image, Layers, Lock, type LucideIcon, Maximize, Minus, Monitor, Move, Pencil, Plus, Settings, Smartphone, Sparkles, Trash2, TriangleAlert, Type, Unlock } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '../lang';
 import { hasActiveEffects } from '../lib/effects';
@@ -16,6 +16,7 @@ const ICONS: Record<SourceType, LucideIcon> = {
   ipcam: Cctv,
   webcam: Camera,
   image: Image,
+  media: Film,
   text: Type,
   browser: Globe,
   scene: Layers,

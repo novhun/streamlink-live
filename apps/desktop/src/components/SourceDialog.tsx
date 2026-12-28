@@ -1,4 +1,4 @@
-import { RefreshCw, Upload } from 'lucide-react';
+import { Pause, Play, RefreshCw, RotateCcw, Upload } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { CaptureTarget, MediaAccess } from '../../electron/shared';
 import { useMediaDevices } from '../hooks/useMediaDevices';
@@ -117,17 +117,137 @@ function ImagePicker({ source }: { source: SourceOf<'image'> }) {
     }
   };
   return (
-    <Field label="Image" hint="PNG, JPEG, WebP or GIF, up to 40 MB. The app keeps its own copy.">
-      {(id) => (
-        <div className="grid gap-2">
-          <label className="flex h-20 items-center justify-center gap-2 rounded-lg border border-dashed border-edge hover:border-accent has-focus-visible:border-accent">
-            <Upload size={16} /> {source.settings.fileName || 'Choose an image'}
-            <input id={id} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" onChange={(event) => void upload(event.target.files?.[0])} />
-          </label>
-          {error && <p className="text-red-300">{error}</p>}
+    <div className="grid gap-3">
+      <Field label="Image / Animated GIF" hint="PNG, JPEG, WebP or animated GIF, up to 40 MB. The app keeps its own copy.">
+        {(id) => (
+          <div className="grid gap-2">
+            <label className="flex h-20 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-edge hover:border-accent has-focus-visible:border-accent">
+              <Upload size={16} /> {source.settings.fileName || 'Choose an image or GIF'}
+              <input id={id} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" onChange={(event) => void upload(event.target.files?.[0])} />
+            </label>
+            {error && <p className="text-red-300">{error}</p>}
+          </div>
+        )}
+      </Field>
+      <Switch
+        compact
+        label="Loop animation (GIF / WebP)"
+        checked={source.settings.loop !== false}
+        onChange={(loop) => update(source.id, { settings: { loop } })}
+      />
+    </div>
+  );
+}
+
+function MediaFields({ source }: { source: SourceOf<'media'> }) {
+  const update = useStudioStore((state) => state.updateSource);
+  const { settings } = source;
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
+  const [paused, setPaused] = useState(() => mediaManager.isMediaPaused(source.id));
+
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    setUploading(true);
+    try {
+      const uploaded = await api.uploadMedia(file);
+      const isDefaultName = /^Video \/ Audio( \d+)?$/.test(source.name);
+      const baseName = file.name.replace(/\.[^.]+$/, '');
+      update(source.id, {
+        ...(isDefaultName && baseName ? { name: baseName } : {}),
+        settings: { asset: uploaded.asset, fileName: file.name, kind: uploaded.kind },
+      });
+      setPaused(false);
+      setError('');
+    } catch (failure) {
+      setError(errorText(failure));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const set = (patch: Partial<SourceOf<'media'>['settings']>) => update(source.id, { settings: patch });
+
+  return (
+    <div className="grid gap-3">
+      <Field label="Video or Audio file" hint="MP4, WebM, MOV, MP3, WAV, OGG, M4A, AAC or FLAC, up to 250 MB. Supports looping & audio mixing.">
+        {(id) => (
+          <div className="grid gap-2">
+            <label className="flex h-20 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-edge hover:border-accent has-focus-visible:border-accent">
+              <Upload size={16} /> {uploading ? 'Uploading…' : settings.fileName || 'Choose a video or audio file'}
+              <input
+                id={id}
+                type="file"
+                accept="video/mp4,video/webm,video/quicktime,video/ogg,audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/aac,audio/flac,.mp4,.m4v,.webm,.mov,.ogv,.mp3,.wav,.ogg,.m4a,.aac,.flac"
+                className="sr-only"
+                onChange={(event) => void upload(event.target.files?.[0])}
+              />
+            </label>
+            {error && <p className="text-red-300">{error}</p>}
+          </div>
+        )}
+      </Field>
+
+      {settings.asset && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            onClick={() => {
+              mediaManager.toggleMediaPlay(source.id);
+              setPaused(mediaManager.isMediaPaused(source.id));
+            }}
+          >
+            {paused ? <Play size={13} /> : <Pause size={13} />}
+            {paused ? 'Play' : 'Pause'}
+          </Button>
+          <Button
+            onClick={() => {
+              mediaManager.restartMedia(source.id);
+              setPaused(false);
+            }}
+          >
+            <RotateCcw size={13} /> Restart
+          </Button>
+          <span className="ml-auto text-xs text-muted uppercase">{settings.kind}</span>
         </div>
       )}
-    </Field>
+
+      <div className="flex flex-wrap gap-x-6 gap-y-2">
+        <Switch compact label="Loop playback" checked={settings.loop} onChange={(loop) => set({ loop })} />
+        <Switch compact label="Mute audio" checked={settings.muted} onChange={(muted) => set({ muted })} />
+        <Switch compact label="Restart when shown" checked={settings.restartOnShow} onChange={(restartOnShow) => set({ restartOnShow })} />
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <Field label={`Volume: ${Math.round((settings.volume ?? 1) * 100)}%`}>
+          {(id) => (
+            <input
+              id={id}
+              type="range"
+              min={0}
+              max={1.5}
+              step={0.05}
+              value={settings.volume ?? 1}
+              className="w-full accent-accent"
+              onChange={(event) => set({ volume: Number(event.target.value) })}
+            />
+          )}
+        </Field>
+        <Field label={`Playback speed: ${(settings.playbackRate ?? 1).toFixed(2)}×`}>
+          {(id) => (
+            <input
+              id={id}
+              type="range"
+              min={0.5}
+              max={2}
+              step={0.05}
+              value={settings.playbackRate ?? 1}
+              className="w-full accent-accent"
+              onChange={(event) => set({ playbackRate: Number(event.target.value) })}
+            />
+          )}
+        </Field>
+      </div>
+    </div>
   );
 }
 
@@ -294,6 +414,8 @@ function SourceFields({ source }: { source: Source }) {
       return <WebcamPicker source={source} />;
     case 'image':
       return <ImagePicker source={source} />;
+    case 'media':
+      return <MediaFields source={source} />;
     case 'text':
       return <TextFields source={source} />;
     case 'browser':

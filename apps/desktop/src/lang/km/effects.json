@@ -29,5 +29,18 @@
   "sweepWidth": "ទទឹងពន្លឺ",
   "sweepIntensity": "កម្រិតភ្លឺ",
   "sweepSpeed": "ល្បឿនរត់",
+  "animation": "ចលនា (Animation)",
+  "animationSpeed": "ល្បឿនចលនា",
+  "animationIntensity": "កម្រិតចលនា",
+  "anim_none": "គ្មាន",
+  "anim_float": "អណ្ដែត",
+  "anim_pulse": "លោតពង្រីក",
+  "anim_bounce": "លោតផ្លោះ",
+  "anim_shake": "ញ័រ",
+  "anim_spin": "បង្វិល",
+  "anim_swing": "យោល",
+  "anim_slideLeft": "រំកិលឆ្វេង",
+  "anim_slideRight": "រំកិលស្ដាំ",
+  "anim_fadeLoop": "លេចបាត់វិលជុំ",
   "resetEffects": "កំណត់បែបផែនឡើងវិញ"
 }

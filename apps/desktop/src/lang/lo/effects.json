@@ -29,5 +29,18 @@
   "sweepWidth": "ຄວາມກວ້າງແສງ",
   "sweepIntensity": "ຄວາມເຂັ້ມແສງ",
   "sweepSpeed": "ຄວາມໄວແສງ",
+  "animation": "ການເຄື່ອນໄຫວ (Animation)",
+  "animationSpeed": "ຄວາມໄວການເຄື່ອນໄຫວ",
+  "animationIntensity": "ລະດັບການເຄື່ອນໄຫວ",
+  "anim_none": "ບໍ່ມີ",
+  "anim_float": "ລອຍຂຶ້ນລົງ",
+  "anim_pulse": "ເຕັ້ນຂະຫຍາຍ",
+  "anim_bounce": "ກະໂດດ",
+  "anim_shake": "ສັ່ນ",
+  "anim_spin": "ໝູນ",
+  "anim_swing": "ແກວ່ງ",
+  "anim_slideLeft": "ເລື່ອນຊ້າຍ",
+  "anim_slideRight": "ເລື່ອນຂວາ",
+  "anim_fadeLoop": "ຈາງເຂົ້າ-ອອກວົນ",
   "resetEffects": "ຕັ້ງເອັບເຟັກຄືນ"
 }

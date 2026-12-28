@@ -54,6 +54,7 @@ from ip_camera import serve_camera
 from network import LanAddress, list_lan_addresses, pick_lan_address
 from onvif import OnvifClient, discover
 from paths import data_dir, default_record_dir, resource_dir
+from profile_store import ProfileStore
 from signaling import PhonePeer, SignalingHub
 from virtual_cam import VirtualCamera
 
@@ -61,11 +62,25 @@ VERSION = "1.0.2"
 LAN_PORT = 8443
 KINDS: tuple[Kind, ...] = ("record", "stream", "virtualcam")
 MAX_ASSET_BYTES = 40 * 1024 * 1024
+MAX_MEDIA_BYTES = 250 * 1024 * 1024
 IMAGE_TYPES = {
     b"\x89PNG\r\n\x1a\n": ("png", "image/png"),
     b"\xff\xd8\xff": ("jpg", "image/jpeg"),
     b"GIF8": ("gif", "image/gif"),
     b"RIFF": ("webp", "image/webp"),
+}
+MEDIA_TYPES: dict[str, tuple[str, str]] = {
+    ".mp4": ("video/mp4", "video"),
+    ".m4v": ("video/mp4", "video"),
+    ".webm": ("video/webm", "video"),
+    ".mov": ("video/quicktime", "video"),
+    ".ogv": ("video/ogg", "video"),
+    ".mp3": ("audio/mpeg", "audio"),
+    ".wav": ("audio/wav", "audio"),
+    ".ogg": ("audio/ogg", "audio"),
+    ".m4a": ("audio/mp4", "audio"),
+    ".aac": ("audio/aac", "audio"),
+    ".flac": ("audio/flac", "audio"),
 }
 APP_ORIGINS = ["app://streamlink", "http://localhost:5173", "http://127.0.0.1:5173"]
 
@@ -79,6 +94,7 @@ class Studio:
         self.data = data_dir()
         self.token = os.environ.get("STREAMLINK_TOKEN") or secrets.token_urlsafe(24)
         self.config = ConfigStore(self.data / "config.json")
+        self.profiles = ProfileStore(self.data, self.config)
         self.assets = self.data / "assets"
         self.assets.mkdir(exist_ok=True)
         self.hub = SignalingHub()
@@ -91,7 +107,7 @@ class Studio:
         self.certificates: CertificateBundle | None = None
         self.ssl_context: ssl.SSLContext | None = None
         self.stopping = asyncio.Event()
-        self._load_preferred_ip(self.config.load())
+        self._load_preferred_ip(self.profiles.load_active())
 
     # --- network ---
 
@@ -203,6 +219,16 @@ class OnvifRequest(BaseModel):
     password: str = Field("", max_length=200)
 
 
+class ProfileCreateRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=60)
+    config: dict[str, Any] | None = None
+    activate: bool = True
+
+
+class ProfileRenameRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=60)
+
+
 # --- control server -----------------------------------------------------------
 
 
@@ -246,16 +272,70 @@ def create_control_app(studio: Studio) -> FastAPI:
 
     @app.get("/api/config", dependencies=[api])
     async def get_config() -> dict[str, Any]:
-        return {"config": await asyncio.to_thread(studio.config.load)}
+        return {"config": await asyncio.to_thread(studio.profiles.load_active)}
 
     @app.put("/api/config", dependencies=[api])
     async def put_config(config: dict[str, Any]) -> dict[str, bool]:
-        await asyncio.to_thread(studio.config.save, config)
+        await asyncio.to_thread(studio.profiles.save_active, config)
         before = studio.preferred_ip
         studio._load_preferred_ip(config)
         if studio.preferred_ip != before and await asyncio.to_thread(studio.refresh_network):
             studio.publish({"type": "info", "info": studio.info()})
         return {"saved": True}
+
+    @app.get("/api/profiles", dependencies=[api])
+    async def list_profiles() -> dict[str, Any]:
+        return await asyncio.to_thread(studio.profiles.list_profiles)
+
+    @app.post("/api/profiles", dependencies=[api])
+    async def create_profile(body: ProfileCreateRequest) -> dict[str, Any]:
+        result = await asyncio.to_thread(
+            studio.profiles.create_profile, body.name, body.config, activate=body.activate
+        )
+        if body.activate and body.config is not None:
+            before = studio.preferred_ip
+            studio._load_preferred_ip(body.config)
+            if studio.preferred_ip != before and await asyncio.to_thread(studio.refresh_network):
+                studio.publish({"type": "info", "info": studio.info()})
+        return result
+
+    @app.get("/api/profiles/{profile_id}", dependencies=[api])
+    async def get_profile(profile_id: str) -> dict[str, Any]:
+        try:
+            meta, config = await asyncio.to_thread(studio.profiles.get_profile_config, profile_id)
+        except (KeyError, ValueError) as exc:
+            raise HTTPException(404, str(exc)) from exc
+        return {"profile": meta, "config": config}
+
+    @app.patch("/api/profiles/{profile_id}", dependencies=[api])
+    async def rename_profile(profile_id: str, body: ProfileRenameRequest) -> dict[str, Any]:
+        try:
+            return await asyncio.to_thread(studio.profiles.rename_profile, profile_id, body.name)
+        except KeyError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.post("/api/profiles/{profile_id}/activate", dependencies=[api])
+    async def activate_profile(profile_id: str) -> dict[str, Any]:
+        try:
+            result = await asyncio.to_thread(studio.profiles.activate_profile, profile_id)
+        except (KeyError, ValueError) as exc:
+            raise HTTPException(404, str(exc)) from exc
+        before = studio.preferred_ip
+        studio._load_preferred_ip(result["config"])
+        if studio.preferred_ip != before and await asyncio.to_thread(studio.refresh_network):
+            studio.publish({"type": "info", "info": studio.info()})
+        return result
+
+    @app.delete("/api/profiles/{profile_id}", dependencies=[api])
+    async def delete_profile(profile_id: str) -> dict[str, Any]:
+        try:
+            return await asyncio.to_thread(studio.profiles.delete_profile, profile_id)
+        except KeyError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
 
     @app.post("/api/assets", dependencies=[api])
     async def add_asset(file: UploadFile) -> dict[str, str]:
@@ -276,6 +356,42 @@ def create_control_app(studio: Studio) -> FastAPI:
         if media is None or not path.is_file():
             raise HTTPException(404, "That image is no longer in the studio folder.")
         return FileResponse(path, media_type=media)
+
+    @app.post("/api/media", dependencies=[api])
+    async def add_media(file: UploadFile) -> dict[str, str]:
+        ext = Path(file.filename or "").suffix.lower()
+        info = MEDIA_TYPES.get(ext)
+        if info is None:
+            raise HTTPException(415, "Choose a video (MP4, WebM, MOV) or audio (MP3, WAV, OGG, M4A, AAC, FLAC) file.")
+        hasher = hashlib.sha256()
+        total = 0
+        tmp_path = studio.assets / f".upload-{secrets.token_hex(8)}{ext}"
+        try:
+            with tmp_path.open("wb") as handle:
+                while chunk := await file.read(1024 * 1024):
+                    total += len(chunk)
+                    if total > MAX_MEDIA_BYTES:
+                        raise HTTPException(413, "Media files can be up to 250 MB.")
+                    hasher.update(chunk)
+                    handle.write(chunk)
+            name = f"{hasher.hexdigest()[:24]}{ext}"
+            final_path = studio.assets / name
+            await asyncio.to_thread(os.replace, tmp_path, final_path)
+        except BaseException:
+            tmp_path.unlink(missing_ok=True)
+            raise
+        return {"asset": name, "kind": info[1]}
+
+    @app.get("/api/media/{name}")
+    async def get_media(name: str, request: Request, token: str | None = None) -> Response:
+        given = token or request.headers.get("x-streamlink-token", "")
+        if not secrets.compare_digest(given, studio.token):
+            raise HTTPException(401, "Missing or wrong token.")
+        path = studio.assets / Path(name).name
+        info = MEDIA_TYPES.get(path.suffix.lower())
+        if info is None or not path.is_file():
+            raise HTTPException(404, "That media file is no longer in the studio folder.")
+        return FileResponse(path, media_type=info[0])
 
     @app.post("/api/outputs/record/start", dependencies=[api])
     async def start_record(body: RecordRequest) -> dict[str, Any]:

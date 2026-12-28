@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { UpdateCheckResult } from '../../electron/shared';
-import type { BackendInfo, ChannelId, OutputKind, OutputSnapshot } from '../types';
+import type { BackendInfo, ChannelId, OutputKind, OutputSnapshot, ProfileSummary } from '../types';
 
 /** Live state that is never saved. */
 
@@ -53,7 +53,10 @@ interface RuntimeState {
   multiviewWindow: boolean;
   updates: UpdateCheckResult | null;
   checkingUpdates: boolean;
+  activeProfileId: string;
+  profiles: ProfileSummary[];
   setMultiviewWindow(open: boolean): void;
+  setProfiles(activeId: string, profiles: ProfileSummary[]): void;
   checkUpdates(): Promise<UpdateCheckResult>;
   setOutput(kind: OutputKind, patch: Partial<OutputView>): void;
   /** Null removes the phone. */
@@ -88,7 +91,10 @@ export const useRuntimeStore = create<RuntimeState>()((set, get) => ({
   multiviewWindow: false,
   updates: null,
   checkingUpdates: false,
+  activeProfileId: 'default',
+  profiles: [],
   setMultiviewWindow: (open) => set({ multiviewWindow: open }),
+  setProfiles: (activeId, profiles) => set({ activeProfileId: activeId, profiles }),
   checkUpdates: async () => {
     set({ checkingUpdates: true });
     try {

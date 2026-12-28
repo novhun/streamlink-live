@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useStudioStore } from '../store/useStudioStore';
 import { EffectsDialog } from './EffectsDialog';
 import { CertificateDialog, HelpDialog } from './InfoDialogs';
+import { ProfilesDialog } from './ProfilesDialog';
 import { SettingsDialog } from './SettingsDialog';
 import { SourceDialog } from './SourceDialog';
 import { TransformDialog } from './TransformDialog';
@@ -34,6 +35,8 @@ export function Dialogs() {
       return <CertificateDialog onClose={close} />;
     case 'updates':
       return <UpdatesDialog onClose={close} />;
+    case 'profiles':
+      return <ProfilesDialog onClose={close} />;
     case 'help':
       return <HelpDialog onClose={close} />;
     case undefined:
