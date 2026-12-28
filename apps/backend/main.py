@@ -55,7 +55,7 @@ from paths import data_dir, default_record_dir, resource_dir
 from signaling import PhonePeer, SignalingHub
 from virtual_cam import VirtualCamera
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 LAN_PORT = 8443
 KINDS: tuple[Kind, ...] = ("record", "stream", "virtualcam")
 MAX_ASSET_BYTES = 40 * 1024 * 1024

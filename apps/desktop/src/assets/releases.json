@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.0.2",
+    "tag": "v1.0.2",
+    "date": "2026-12-28",
+    "source": "git",
+    "notes": "### What's New\n- feat: add multi-language localization and theme support with desktop integration (e8ce519)\n\n### Fixes\n- fix: update release workflow concurrency and improve setup script reliability (dc2ae16)"
+  },
+  {
     "version": "1.0.1",
     "tag": "v1.0.1",
     "date": "2026-12-28",
