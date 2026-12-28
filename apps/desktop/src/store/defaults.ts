@@ -1,5 +1,6 @@
+import { DEFAULT_EFFECTS } from '../lib/effects';
+import { CANVAS_HEIGHT, CANVAS_WIDTH, LANDSCAPE_CANVAS, NO_CROP, type Rect, type Size } from '../lib/geometry';
 import { layoutText } from '../lib/text';
-import { CANVAS_HEIGHT, CANVAS_WIDTH, NO_CROP, type Rect } from '../lib/geometry';
 import {
   type AudioChannel,
   type ChannelId,
@@ -29,7 +30,19 @@ export interface StudioConfig {
 }
 
 export const FULL: Rect = { x: 0, y: 0, width: CANVAS_WIDTH, height: CANVAS_HEIGHT };
-const PIP: Rect = { x: CANVAS_WIDTH - 520, y: CANVAS_HEIGHT - 310, width: 480, height: 270 };
+
+export function fullRect(canvas: Size = LANDSCAPE_CANVAS): Rect {
+  return { x: 0, y: 0, width: canvas.width, height: canvas.height };
+}
+
+function pipRect(canvas: Size = LANDSCAPE_CANVAS): Rect {
+  if (canvas.height > canvas.width) {
+    const width = 360;
+    const height = 480;
+    return { x: canvas.width - width - 40, y: canvas.height - height - 40, width, height };
+  }
+  return { x: canvas.width - 520, y: canvas.height - 310, width: 480, height: 270 };
+}
 
 export const SOURCE_NAMES: Record<SourceType, string> = {
   display: 'Display Capture',
@@ -83,16 +96,16 @@ function textTransform(settings: TextSettings, center?: { x: number; y: number }
   return transformFor({ ...box, width, height });
 }
 
-export function createSource(type: SourceType, overrides: Partial<Source> = {}): Source {
+export function createSource(type: SourceType, overrides: Partial<Source> = {}, canvas: Size = LANDSCAPE_CANVAS): Source {
   const settings = overrides.settings ?? DEFAULT_SETTINGS[type]();
   const transform =
     type === 'text'
       ? textTransform(settings as TextSettings)
       : isCamera(type)
-        ? transformFor(PIP, { radius: 16 })
+        ? transformFor(pipRect(canvas), { radius: 16 })
         : type === 'image'
           ? transformFor({ x: 60, y: 60, width: 320, height: 180 })
-          : transformFor(FULL);
+          : transformFor(fullRect(canvas));
   return {
     id: newId(),
     type,
@@ -100,6 +113,7 @@ export function createSource(type: SourceType, overrides: Partial<Source> = {}):
     visible: true,
     locked: false,
     transform,
+    effects: { ...DEFAULT_EFFECTS },
     autoSize: type === 'image' || type === 'browser' || type === 'display' || type === 'window',
     ...overrides,
     settings,
@@ -171,6 +185,7 @@ export function restoreConfig(saved: unknown): StudioConfig {
           ...source,
           settings: { ...fresh.settings, ...source.settings },
           transform: { ...fresh.transform, ...source.transform, crop: { ...NO_CROP, ...source.transform?.crop } },
+          effects: { ...DEFAULT_EFFECTS, ...source.effects },
         } as Source;
       });
     return [{ id: scene.id, name: String(scene.name ?? 'Scene'), muted: Boolean(scene.muted), sources }];

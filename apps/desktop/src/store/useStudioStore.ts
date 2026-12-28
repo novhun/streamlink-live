@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { subscribeWithSelector } from 'zustand/middleware';
-import { fitToCanvas, freeSpot, NO_CROP } from '../lib/geometry';
+import { DEFAULT_EFFECTS } from '../lib/effects';
+import { canvasSizeFor, fitToCanvas, freeSpot, NO_CROP, remapBoxForCanvas, toggleResolutionOrientation } from '../lib/geometry';
 import { layoutText } from '../lib/text';
 import {
   type AudioChannel,
@@ -9,13 +10,14 @@ import {
   MAX_PHONES,
   type Scene,
   type Source,
+  type SourceEffects,
   type SourceType,
   type StudioSettings,
   type TextSettings,
   type Transform,
   type TransitionType,
 } from '../types';
-import { createScene, createSource, defaultConfig, FULL, newId, restoreConfig, type StudioConfig } from './defaults';
+import { createScene, createSource, defaultConfig, fullRect, newId, restoreConfig, type StudioConfig } from './defaults';
 
 const HISTORY_LIMIT = 60;
 
@@ -23,6 +25,7 @@ export type Dialog =
   | { kind: 'settings'; tab?: SettingsTab }
   | { kind: 'source'; sourceId: string }
   | { kind: 'transform'; sourceId: string }
+  | { kind: 'effects'; sourceId: string }
   | { kind: 'certificate' }
   | { kind: 'help' };
 export type SettingsTab = 'stream' | 'video' | 'recording' | 'audio' | 'camera';
@@ -39,6 +42,7 @@ export interface StudioState extends StudioConfig {
   previewSceneId: string;
   selectedSourceId: string | null;
   renamingSceneId: string | null;
+  renamingSourceId: string | null;
   dialog: Dialog | null;
   running: RunningTransition | null;
   past: Scene[][];
@@ -70,9 +74,13 @@ export interface StudioState extends StudioConfig {
   moveSource(id: string, offset: -1 | 1): void;
   toggleVisible(id: string): void;
   toggleLocked(id: string): void;
+  renameSource(id: string, name: string): void;
+  startRenamingSource(id: string | null): void;
   updateSource(id: string, patch: { name?: string; settings?: Partial<Source['settings']> }): void;
   /** Doesn't record an undo step, so that a drag can call it for each move. */
   setTransform(id: string, patch: Partial<Transform>): void;
+  setEffects(id: string, patch: Partial<SourceEffects>): void;
+  resetEffects(id: string): void;
   adoptMediaSize(id: string, width: number, height: number): void;
   fitToScreen(id: string): void;
 
@@ -82,6 +90,7 @@ export interface StudioState extends StudioConfig {
   setArmed(patch: Partial<StudioConfig['armed']>): void;
   toggleSafeAreas(): void;
   toggleMultiview(): void;
+  toggleOrientation(): void;
   updateSettings<K extends keyof StudioSettings>(section: K, patch: Partial<StudioSettings[K]>): void;
   openDialog(dialog: Dialog | null): void;
 }
@@ -161,6 +170,7 @@ export const useStudioStore = create<StudioState>()(
       previewSceneId: initial.activeSceneId,
       selectedSourceId: null,
       renamingSceneId: null,
+      renamingSourceId: null,
       dialog: null,
       running: null,
       past: [],
@@ -229,7 +239,8 @@ export const useStudioStore = create<StudioState>()(
       addSource: (type) => {
         const existing = editScene(get())?.sources ?? [];
         const names = existing.map((source) => source.name);
-        const source = createSource(type);
+        const canvas = canvasSizeFor(get().settings.video.resolution);
+        const source = createSource(type, {}, canvas);
         if (source.type === 'wificam') {
           const used = existing.flatMap((item) => (item.type === 'wificam' ? [item.settings.slot] : []));
           const free = Array.from({ length: MAX_PHONES }, (_, index) => index + 1).find((slot) => !used.includes(slot));
@@ -268,6 +279,12 @@ export const useStudioStore = create<StudioState>()(
       },
       toggleVisible: (id) => editScenes((scenes) => mapSource(scenes, id, (source) => ({ ...source, visible: !source.visible }))),
       toggleLocked: (id) => editScenes((scenes) => mapSource(scenes, id, (source) => ({ ...source, locked: !source.locked }))),
+      renameSource: (id, name) => {
+        const trimmed = name.trim();
+        if (trimmed) editScenes((scenes) => mapSource(scenes, id, (source) => ({ ...source, name: trimmed })));
+        set({ renamingSourceId: null });
+      },
+      startRenamingSource: (id) => set({ renamingSourceId: id }),
       updateSource: (id, { name, settings }) =>
         editScenes((scenes) =>
           mapSource(scenes, id, (source) => {
@@ -287,6 +304,12 @@ export const useStudioStore = create<StudioState>()(
         set((state) => ({
           scenes: mapSource(state.scenes, id, (source) => ({ ...source, transform: { ...source.transform, ...patch } })),
         })),
+      setEffects: (id, patch) =>
+        set((state) => ({
+          scenes: mapSource(state.scenes, id, (source) => ({ ...source, effects: { ...source.effects, ...patch } })),
+        })),
+      resetEffects: (id) =>
+        editScenes((scenes) => mapSource(scenes, id, (source) => ({ ...source, effects: { ...DEFAULT_EFFECTS } }))),
       adoptMediaSize: (id, width, height) =>
         set((state) => ({
           scenes: mapSource(state.scenes, id, (source) => {
@@ -309,15 +332,16 @@ export const useStudioStore = create<StudioState>()(
           }),
         })),
       fitToScreen: (id) =>
-        editScenes((scenes) =>
-          mapSource(scenes, id, (source) => {
+        editScenes((scenes, state) => {
+          const canvas = canvasSizeFor(state.settings.video.resolution);
+          return mapSource(scenes, id, (source) => {
             const { transform } = source;
             const camera = isCamera(source.type);
             // Cameras fill the canvas. Other media keep their shape.
-            const box = camera ? FULL : fitToCanvas(transform.width / transform.height);
+            const box = camera ? fullRect(canvas) : fitToCanvas(transform.width / transform.height, canvas);
             return { ...source, transform: { ...transform, ...box, ...(camera ? { crop: { ...NO_CROP }, radius: 0 } : {}) } };
-          }),
-        ),
+          });
+        }),
 
       setChannel: (id, patch) => set((state) => ({ audio: { ...state.audio, [id]: { ...state.audio[id], ...patch } } })),
       setTransition: (patch) => set((state) => ({ transition: { ...state.transition, ...patch } })),
@@ -325,8 +349,29 @@ export const useStudioStore = create<StudioState>()(
       setArmed: (patch) => set((state) => ({ armed: { ...state.armed, ...patch } })),
       toggleMultiview: () => set((state) => ({ multiview: !state.multiview })),
       toggleSafeAreas: () => set((state) => ({ safeAreas: !state.safeAreas })),
+      toggleOrientation: () => {
+        const next = toggleResolutionOrientation(get().settings.video.resolution);
+        get().updateSettings('video', { resolution: next });
+      },
       updateSettings: (section, patch) =>
-        set((state) => ({ settings: { ...state.settings, [section]: { ...state.settings[section], ...patch } } })),
+        set((state) => {
+          const nextSettings = { ...state.settings, [section]: { ...state.settings[section], ...patch } };
+          if (section === 'video') {
+            const from = canvasSizeFor(state.settings.video.resolution);
+            const to = canvasSizeFor(nextSettings.video.resolution);
+            if (from.width !== to.width || from.height !== to.height) {
+              const scenes = state.scenes.map((scene) => ({
+                ...scene,
+                sources: scene.sources.map((source) => ({
+                  ...source,
+                  transform: { ...source.transform, ...remapBoxForCanvas(source.transform, from, to) },
+                })),
+              }));
+              return { ...withHistory(state), scenes, settings: nextSettings };
+            }
+          }
+          return { settings: nextSettings };
+        }),
       openDialog: (dialog) => set({ dialog }),
     };
   }),

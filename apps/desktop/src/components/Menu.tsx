@@ -1,10 +1,10 @@
 import { Check } from 'lucide-react';
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cx } from './ui';
 
 export type MenuEntry =
   | 'separator'
-  | { label: string; run: () => void; icon?: ReactNode; shortcut?: string; checked?: boolean; disabled?: boolean };
+  | { label: string; run: () => void; icon?: ReactNode; shortcut?: string; checked?: boolean; disabled?: boolean; danger?: boolean };
 
 interface MenuProps {
   trigger: ReactNode;
@@ -93,7 +93,12 @@ export function Menu({ trigger, label, entries, placement = 'below', triggerClas
                 role={entry.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
                 aria-checked={entry.checked}
                 disabled={entry.disabled}
-                className="flex h-7 w-full items-center gap-2 rounded px-2 text-left whitespace-nowrap hover:bg-accent hover:text-white focus-visible:bg-accent focus-visible:text-white disabled:pointer-events-none disabled:opacity-40"
+                className={cx(
+                  'flex h-7 w-full items-center gap-2 rounded px-2 text-left whitespace-nowrap focus-visible:text-white disabled:pointer-events-none disabled:opacity-40',
+                  entry.danger
+                    ? 'text-red-300 hover:bg-bad hover:text-white focus-visible:bg-bad'
+                    : 'hover:bg-accent hover:text-white focus-visible:bg-accent',
+                )}
                 onClick={() => {
                   setOpen(false);
                   entry.run();
@@ -107,6 +112,95 @@ export function Menu({ trigger, label, entries, placement = 'below', triggerClas
             ),
           )}
         </div>
+      )}
+    </div>
+  );
+}
+
+interface ContextMenuProps {
+  position: { x: number; y: number } | null;
+  label: string;
+  entries: MenuEntry[];
+  onClose: () => void;
+}
+
+export function ContextMenu({ position, label, entries, onClose }: ContextMenuProps) {
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [coords, setCoords] = useState(position);
+
+  useLayoutEffect(() => {
+    if (!position) {
+      setCoords(null);
+      return;
+    }
+    const el = menuRef.current;
+    if (!el) {
+      setCoords(position);
+      return;
+    }
+    const { width, height } = el.getBoundingClientRect();
+    const x = Math.max(8, Math.min(position.x, window.innerWidth - width - 8));
+    const y = Math.max(8, Math.min(position.y, window.innerHeight - height - 8));
+    setCoords({ x, y });
+  }, [position]);
+
+  useEffect(() => {
+    if (!position) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) onClose();
+    };
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    const onBlur = () => onClose();
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [position, onClose]);
+
+  if (!position) return null;
+  const style = coords ?? position;
+  return (
+    <div
+      ref={menuRef}
+      role="menu"
+      aria-label={label}
+      style={{ left: style.x, top: style.y }}
+      className="fixed z-50 min-w-52 rounded-lg border border-edge bg-panel p-1 shadow-2xl"
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      {entries.map((entry, index) =>
+        entry === 'separator' ? (
+          <hr key={index} className="mx-1 my-1 border-line" />
+        ) : (
+          <button
+            key={entry.label + index}
+            type="button"
+            role={entry.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+            aria-checked={entry.checked}
+            disabled={entry.disabled}
+            className={cx(
+              'flex h-7 w-full items-center gap-2 rounded px-2 text-left whitespace-nowrap focus-visible:text-white disabled:pointer-events-none disabled:opacity-40',
+              entry.danger
+                ? 'text-red-300 hover:bg-bad hover:text-white focus-visible:bg-bad'
+                : 'hover:bg-accent hover:text-white focus-visible:bg-accent',
+            )}
+            onClick={() => {
+              onClose();
+              entry.run();
+            }}
+          >
+            {entry.checked !== undefined && <span className="w-3.5">{entry.checked && <Check size={14} />}</span>}
+            {entry.icon}
+            <span className="flex-1">{entry.label}</span>
+            {entry.shortcut && <span className="pl-6 text-xs opacity-65">{shortcutText(entry.shortcut)}</span>}
+          </button>
+        ),
       )}
     </div>
   );

@@ -1,14 +1,16 @@
-import { LayoutGrid, Maximize, Move, Volume2, VolumeX, Wifi } from 'lucide-react';
+import { Copy, EyeOff, LayoutGrid, Lock, Maximize, Move, Pencil, RectangleHorizontal, RectangleVertical, Settings, Sparkles, Trash2, Volume2, VolumeX, Wifi } from 'lucide-react';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { useElapsed } from '../hooks/useElapsed';
 import { compositor } from '../lib/compositor';
 import { clock } from '../lib/format';
-import { CANVAS_HEIGHT, CANVAS_WIDTH, contains, cropBox, type Handle, handleAt, HANDLES, handlePosition, moveBox, type Point, resizeBox } from '../lib/geometry';
+import { canvasSizeFor, contains, cropBox, type Handle, handleAt, HANDLES, handlePosition, isPortraitResolution, moveBox, type Point, resizeBox, type Size } from '../lib/geometry';
 import { mediaKey, needsSetup } from '../lib/media';
 import { isOutputActive, phoneList, useRuntimeStore } from '../store/useRuntimeStore';
 import { activeScene, editScene, selectedSource, useStudioStore } from '../store/useStudioStore';
 import type { Source, Transform } from '../types';
+import { ContextMenu } from './Menu';
 import { Multiview } from './Multiview';
+import { useOutputsBusy } from './SettingsFields';
 import { Button, cx } from './ui';
 
 const SELECTION = '#ef4444';
@@ -54,14 +56,14 @@ function wrapText(context: CanvasRenderingContext2D, text: string, width: number
 }
 
 /** Editing marks are drawn on the visible canvas only, never on the programme. */
-function drawOverlay(context: CanvasRenderingContext2D, scale: number): void {
+function drawOverlay(context: CanvasRenderingContext2D, scale: number, canvasSize: Size): void {
   const state = useStudioStore.getState();
   const px = 1 / scale;
   if (state.safeAreas) {
     context.strokeStyle = 'rgba(255,255,255,0.45)';
     context.lineWidth = px;
     for (const inset of [0.035, 0.05]) {
-      context.strokeRect(CANVAS_WIDTH * inset, CANVAS_HEIGHT * inset, CANVAS_WIDTH * (1 - inset * 2), CANVAS_HEIGHT * (1 - inset * 2));
+      context.strokeRect(canvasSize.width * inset, canvasSize.height * inset, canvasSize.width * (1 - inset * 2), canvasSize.height * (1 - inset * 2));
     }
   }
   for (const source of editScene(state)?.sources.toReversed() ?? []) {
@@ -101,24 +103,31 @@ function drawOverlay(context: CanvasRenderingContext2D, scale: number): void {
 }
 
 function Stage({ view, editable }: { view: 'program' | 'preview'; editable: boolean }) {
+  const resolution = useStudioStore((state) => state.settings.video.resolution);
+  const canvasSize = canvasSizeFor(resolution);
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const drag = useRef<Drag | null>(null);
   const [cursor, setCursor] = useState('default');
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const [menu, setMenu] = useState<{ sourceId: string; x: number; y: number } | null>(null);
 
   useEffect(() => {
     const element = frame.current;
     if (!element) return;
+    const fit = (width: number, height: number) => {
+      const fitted = Math.floor(Math.min(width, (height * canvasSize.width) / canvasSize.height));
+      setSize({ width: fitted, height: Math.round((fitted * canvasSize.height) / canvasSize.width) });
+    };
+    const rect = element.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) fit(rect.width, rect.height);
     const observer = new ResizeObserver(([entry]) => {
       if (!entry) return;
-      const { width, height } = entry.contentRect;
-      const fitted = Math.floor(Math.min(width, (height * CANVAS_WIDTH) / CANVAS_HEIGHT));
-      setSize({ width: fitted, height: Math.round((fitted * CANVAS_HEIGHT) / CANVAS_WIDTH) });
+      fit(entry.contentRect.width, entry.contentRect.height);
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [canvasSize.width, canvasSize.height]);
 
   useEffect(() => {
     const element = canvas.current;
@@ -131,14 +140,14 @@ function Stage({ view, editable }: { view: 'program' | 'preview'; editable: bool
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.drawImage(compositor[view].canvas, 0, 0, element.width, element.height);
       if (!editable) return;
-      const ratio = element.width / CANVAS_WIDTH;
+      const ratio = element.width / canvasSize.width;
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      drawOverlay(context, size.width / CANVAS_WIDTH);
+      drawOverlay(context, size.width / canvasSize.width, canvasSize);
     });
-  }, [size, view, editable]);
+  }, [size, view, editable, canvasSize.width, canvasSize.height]);
 
-  const scale = size.width / CANVAS_WIDTH || 1;
-  const toCanvas = (event: PointerEvent): Point => {
+  const scale = size.width / canvasSize.width || 1;
+  const toCanvas = (event: { currentTarget: HTMLCanvasElement; clientX: number; clientY: number }): Point => {
     const box = event.currentTarget.getBoundingClientRect();
     return { x: (event.clientX - box.x) / scale, y: (event.clientY - box.y) / scale };
   };
@@ -189,7 +198,7 @@ function Stage({ view, editable }: { view: 'program' | 'preview'; editable: bool
     const { handle, transform } = active;
     if (!handle) {
       const snap = event.metaKey || event.ctrlKey ? 0 : SNAP_PX / scale;
-      const { x, y } = moveBox(transform, dx, dy, snap);
+      const { x, y } = moveBox(transform, dx, dy, snap, canvasSize);
       state.setTransform(active.sourceId, { x, y });
     } else if (event.altKey) {
       state.setTransform(active.sourceId, cropBox(transform, handle, dx, dy));
@@ -202,6 +211,9 @@ function Stage({ view, editable }: { view: 'program' | 'preview'; editable: bool
   const endDrag = () => {
     drag.current = null;
   };
+
+  const studio = useStudioStore();
+  const menuTarget = menu ? editScene(studio)?.sources.find((source) => source.id === menu.sourceId) : null;
 
   return (
     <div ref={frame} className="grid min-h-0 min-w-0 flex-1 place-items-center">
@@ -216,6 +228,15 @@ function Stage({ view, editable }: { view: 'program' | 'preview'; editable: bool
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
+          onContextMenu={(event) => {
+            if (!editable) return;
+            event.preventDefault();
+            const point = toCanvas(event);
+            const hit = editScene(useStudioStore.getState())?.sources.find((source) => source.visible && contains(source.transform, point));
+            if (!hit) return;
+            useStudioStore.getState().selectSource(hit.id);
+            setMenu({ sourceId: hit.id, x: event.clientX, y: event.clientY });
+          }}
           onDoubleClick={() => {
             const { selectedSourceId, openDialog } = useStudioStore.getState();
             if (editable && selectedSourceId) openDialog({ kind: 'source', sourceId: selectedSourceId });
@@ -223,6 +244,28 @@ function Stage({ view, editable }: { view: 'program' | 'preview'; editable: bool
         />
         {view === 'program' ? <ProgramBadges /> : <span className="absolute top-2.5 left-2.5 rounded bg-black/70 px-2 py-1 text-xs font-semibold">PREVIEW</span>}
       </div>
+      <ContextMenu
+        position={menuTarget && menu ? { x: menu.x, y: menu.y } : null}
+        label="Source actions"
+        onClose={() => setMenu(null)}
+        entries={
+          menuTarget
+            ? [
+                { label: 'Rename', icon: <Pencil size={14} />, run: () => studio.startRenamingSource(menuTarget.id) },
+                { label: 'Settings…', icon: <Settings size={14} />, run: () => studio.openDialog({ kind: 'source', sourceId: menuTarget.id }) },
+                { label: 'Effects…', icon: <Sparkles size={14} />, run: () => studio.openDialog({ kind: 'effects', sourceId: menuTarget.id }) },
+                { label: 'Transform…', icon: <Move size={14} />, run: () => studio.openDialog({ kind: 'transform', sourceId: menuTarget.id }) },
+                'separator',
+                { label: 'Fit to screen', icon: <Maximize size={14} />, disabled: menuTarget.locked, run: () => studio.fitToScreen(menuTarget.id) },
+                { label: 'Duplicate', icon: <Copy size={14} />, run: () => studio.duplicateSource(menuTarget.id) },
+                { label: 'Hide', icon: <EyeOff size={14} />, run: () => studio.toggleVisible(menuTarget.id) },
+                { label: menuTarget.locked ? 'Unlock' : 'Lock', icon: <Lock size={14} />, run: () => studio.toggleLocked(menuTarget.id) },
+                'separator',
+                { label: 'Remove', icon: <Trash2 size={14} />, danger: true, run: () => studio.removeSource(menuTarget.id) },
+              ]
+            : []
+        }
+      />
     </div>
   );
 }
@@ -231,6 +274,9 @@ function ProgramBadges() {
   const { stream, record } = useRuntimeStore((state) => state.outputs);
   const connected = useRuntimeStore((state) => phoneList(state.phones).filter(([, phone]) => phone.status === 'connected').length);
   const { resolution, fps } = useStudioStore((state) => state.settings.video);
+  const [w = 1920, h = 1080] = resolution.split('x').map(Number);
+  const quality = Math.min(w, h);
+  const ratio = h > w ? '9:16' : '16:9';
   const live = isOutputActive(stream);
   const recording = record.state === 'running';
   const elapsed = useElapsed(record.startedAt);
@@ -238,7 +284,7 @@ function ProgramBadges() {
     <>
       <span className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded bg-black/70 px-2 py-1 text-xs font-semibold tabular-nums">
         <span className={cx('size-2 rounded-full', live ? 'bg-bad' : 'bg-muted')} />
-        {live ? 'LIVE' : 'READY'} - {resolution.split('x')[1]}p{fps}
+        {live ? 'LIVE' : 'READY'} - {quality}p{fps} ({ratio})
         <span className={recording ? 'text-red-300' : 'text-muted'}>• REC: {clock(elapsed)}</span>
       </span>
       {connected > 0 && (
@@ -255,7 +301,10 @@ export function Canvas() {
   const selected = useStudioStore(selectedSource);
   const muted = useStudioStore((state) => Boolean(activeScene(state)?.muted));
   const multiview = useStudioStore((state) => state.multiview);
-  const { fitToScreen, openDialog, toggleMultiview, toggleSceneMute } = useStudioStore.getState();
+  const resolution = useStudioStore((state) => state.settings.video.resolution);
+  const portrait = isPortraitResolution(resolution);
+  const busy = useOutputsBusy();
+  const { fitToScreen, openDialog, toggleMultiview, toggleOrientation, toggleSceneMute } = useStudioStore.getState();
   return (
     <section aria-label="Live preview" className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 rounded-lg border border-line bg-panel p-2">
       <div className="flex min-h-0 flex-1 gap-2">
@@ -263,12 +312,24 @@ export function Canvas() {
         <Stage key="program" view="program" editable={!studioMode} />
       </div>
       {multiview && <Multiview />}
-      <div className="flex justify-center gap-2">
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button disabled={!selected} onClick={() => selected && openDialog({ kind: 'effects', sourceId: selected.id })}>
+          <Sparkles size={14} /> Effects
+        </Button>
         <Button disabled={!selected} onClick={() => selected && openDialog({ kind: 'transform', sourceId: selected.id })}>
           <Move size={14} /> Transform
         </Button>
         <Button disabled={!selected || selected.locked} onClick={() => selected && fitToScreen(selected.id)}>
           <Maximize size={14} /> Fit to Screen
+        </Button>
+        <Button
+          aria-pressed={portrait}
+          disabled={busy}
+          title={busy ? 'Stop streaming and recording to switch orientation' : 'Switch between 16:9 Landscape and 9:16 Portrait'}
+          className={portrait ? 'border-accent! bg-accent/20!' : undefined}
+          onClick={toggleOrientation}
+        >
+          {portrait ? <RectangleVertical size={14} /> : <RectangleHorizontal size={14} />} {portrait ? '9:16 Portrait' : '16:9 Landscape'}
         </Button>
         <Button aria-pressed={muted} tone={muted ? 'danger' : 'default'} onClick={() => toggleSceneMute(useStudioStore.getState().activeSceneId)}>
           {muted ? <VolumeX size={14} /> : <Volume2 size={14} />} {muted ? 'Unmute Scene' : 'Mute Scene'}

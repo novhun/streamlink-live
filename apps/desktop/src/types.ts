@@ -7,7 +7,7 @@ export interface Crop {
   bottom: number;
 }
 
-/** Position on the 1920 x 1080 canvas. Crop values are fractions of the media. */
+/** Position on the active canvas (1920x1080 or 1080x1920). Crop values are fractions of the media. */
 export interface Transform {
   x: number;
   y: number;
@@ -17,6 +17,24 @@ export interface Transform {
   opacity: number;
   flipH: boolean;
   radius: number;
+}
+
+export type EffectPreset = 'none' | 'vivid' | 'warm' | 'cool' | 'cinema' | 'bw' | 'vintage' | 'soft' | 'neon';
+
+export interface SourceEffects {
+  preset: EffectPreset;
+  brightness: number;
+  contrast: number;
+  saturate: number;
+  hueRotate: number;
+  blur: number;
+  grayscale: number;
+  sepia: number;
+  invert: number;
+  vignette: number;
+  borderWidth: number;
+  borderColor: string;
+  shadow: boolean;
 }
 
 export interface CaptureSettings {
@@ -79,6 +97,7 @@ interface SourceBase {
   visible: boolean;
   locked: boolean;
   transform: Transform;
+  effects: SourceEffects;
   /** True until the box has taken the shape of its media once. */
   autoSize: boolean;
 }
@@ -106,7 +125,8 @@ export interface AudioChannel {
 export type TransitionType = 'cut' | 'fade';
 export type StreamService = 'youtube' | 'facebook' | 'tiktok' | 'custom';
 export type EncoderChoice = 'auto' | 'h264_videotoolbox' | 'h264_nvenc' | 'h264_amf' | 'libx264';
-export type Resolution = '1280x720' | '1920x1080';
+export type Resolution = '1280x720' | '1920x1080' | '720x1280' | '1080x1920';
+export type Orientation = 'landscape' | 'portrait';
 
 export interface StudioSettings {
   stream: { service: StreamService; server: string; key: string };

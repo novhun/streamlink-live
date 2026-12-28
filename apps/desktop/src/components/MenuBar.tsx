@@ -2,6 +2,7 @@ import { useState } from 'react';
 import logoMark from '../assets/logo-mark.png';
 import { api } from '../lib/api';
 import { errorText } from '../lib/format';
+import { isPortraitResolution } from '../lib/geometry';
 import { toggleOutput } from '../lib/outputs';
 import { disconnectPhone } from '../hooks/useWebRTC';
 import { isOutputActive, phoneList, useRuntimeStore } from '../store/useRuntimeStore';
@@ -46,12 +47,17 @@ function useMenus(): Record<string, MenuEntry[]> {
       { label: 'Undo', shortcut: 'Mod+Z', disabled: studio.past.length === 0, run: studio.undo },
       { label: 'Redo', shortcut: 'Mod+Shift+Z', disabled: studio.future.length === 0, run: studio.redo },
       'separator',
-      { label: 'Duplicate source', shortcut: 'Mod+D', disabled: !source, run: () => source && studio.duplicateSource(source.id) },
+      { label: 'Rename source', disabled: !source, run: () => source && studio.startRenamingSource(source.id) },
+      { label: 'Source settings…', disabled: !source, run: () => source && studio.openDialog({ kind: 'source', sourceId: source.id }) },
+      { label: 'Source effects…', disabled: !source, run: () => source && studio.openDialog({ kind: 'effects', sourceId: source.id }) },
       { label: 'Transform…', disabled: !source, run: () => source && studio.openDialog({ kind: 'transform', sourceId: source.id }) },
+      'separator',
+      { label: 'Duplicate source', shortcut: 'Mod+D', disabled: !source, run: () => source && studio.duplicateSource(source.id) },
       { label: 'Fit to screen', disabled: !source || source.locked, run: () => source && studio.fitToScreen(source.id) },
       { label: 'Remove source', shortcut: 'Delete', disabled: !source, run: () => source && studio.removeSource(source.id) },
     ],
     View: [
+      { label: 'Portrait mode (9:16)', checked: isPortraitResolution(studio.settings.video.resolution), disabled: streaming || recording || isOutputActive(outputs.virtualcam), run: studio.toggleOrientation },
       { label: 'Studio mode', checked: studio.studioMode, run: () => studio.setStudioMode(!studio.studioMode) },
       { label: 'Multiview', shortcut: 'Mod+Shift+M', checked: studio.multiview, run: studio.toggleMultiview },
       { label: 'Safe areas', checked: studio.safeAreas, run: studio.toggleSafeAreas },

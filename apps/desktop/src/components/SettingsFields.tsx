@@ -21,8 +21,10 @@ export function FormatFields() {
       <Field label="Resolution">
         {(id) => (
           <select id={id} className="field" disabled={busy} value={video.resolution} onChange={(event) => update('video', { resolution: event.target.value as Resolution })}>
-            <option value="1920x1080">1920 × 1080</option>
-            <option value="1280x720">1280 × 720</option>
+            <option value="1920x1080">1920 × 1080 (16:9 Landscape)</option>
+            <option value="1280x720">1280 × 720 (16:9 Landscape)</option>
+            <option value="1080x1920">1080 × 1920 (9:16 Portrait)</option>
+            <option value="720x1280">720 × 1280 (9:16 Portrait)</option>
           </select>
         )}
       </Field>

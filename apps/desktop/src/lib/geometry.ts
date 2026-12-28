@@ -1,9 +1,57 @@
-import type { Crop, Transform } from '../types';
+import type { Crop, Resolution, Transform } from '../types';
 
 export const CANVAS_WIDTH = 1920;
 export const CANVAS_HEIGHT = 1080;
 const MIN_SIZE = 24;
 const MAX_CROP = 0.95;
+
+export interface Size {
+  width: number;
+  height: number;
+}
+
+export const LANDSCAPE_CANVAS: Size = { width: CANVAS_WIDTH, height: CANVAS_HEIGHT };
+export const PORTRAIT_CANVAS: Size = { width: CANVAS_HEIGHT, height: CANVAS_WIDTH };
+
+export function isPortraitResolution(resolution: Resolution): boolean {
+  const [width = CANVAS_WIDTH, height = CANVAS_HEIGHT] = resolution.split('x').map(Number);
+  return height > width;
+}
+
+export function canvasSizeFor(resolution: Resolution): Size {
+  return isPortraitResolution(resolution) ? PORTRAIT_CANVAS : LANDSCAPE_CANVAS;
+}
+
+export function toggleResolutionOrientation(resolution: Resolution): Resolution {
+  const map: Record<Resolution, Resolution> = {
+    '1920x1080': '1080x1920',
+    '1280x720': '720x1280',
+    '1080x1920': '1920x1080',
+    '720x1280': '1280x720',
+  };
+  return map[resolution];
+}
+
+export function remapBoxForCanvas(box: Rect, from: Size, to: Size): Rect {
+  if (from.width === to.width && from.height === to.height) return box;
+  const fullCover = box.width >= from.width * 0.95 && box.height >= from.height * 0.95 && Math.abs(box.x) <= 20 && Math.abs(box.y) <= 20;
+  if (fullCover) return { x: 0, y: 0, width: to.width, height: to.height };
+  const aspect = box.width / Math.max(1, box.height);
+  const relCx = (box.x + box.width / 2) / from.width;
+  const relCy = (box.y + box.height / 2) / from.height;
+  const relW = box.width / from.width;
+  const maxW = to.width * Math.min(1, relW);
+  const maxH = to.height * 0.85;
+  let width = Math.max(MIN_SIZE, maxW);
+  let height = width / aspect;
+  if (height > maxH) {
+    height = maxH;
+    width = height * aspect;
+  }
+  const x = clamp(relCx * to.width - width / 2, 0, Math.max(0, to.width - width));
+  const y = clamp(relCy * to.height - height / 2, 0, Math.max(0, to.height - height));
+  return { x, y, width, height };
+}
 
 export interface Rect {
   x: number;
@@ -60,10 +108,10 @@ export function placeMedia(
   return { source, target };
 }
 
-export function fitToCanvas(aspect: number): Rect {
-  const width = Math.min(CANVAS_WIDTH, CANVAS_HEIGHT * aspect);
+export function fitToCanvas(aspect: number, canvas: Size = LANDSCAPE_CANVAS): Rect {
+  const width = Math.min(canvas.width, canvas.height * aspect);
   const height = width / aspect;
-  return { x: (CANVAS_WIDTH - width) / 2, y: (CANVAS_HEIGHT - height) / 2, width, height };
+  return { x: (canvas.width - width) / 2, y: (canvas.height - height) / 2, width, height };
 }
 
 /** Moves a new box left, then up, until it doesn't start where another one does. */
@@ -76,13 +124,13 @@ export function freeSpot({ x, y, width, height }: Rect, others: Rect[], gap = 20
   return { x, y };
 }
 
-/** The number of columns that makes 16:9 tiles as large as possible. */
-export function gridColumns(count: number, width: number, height: number, gap: number): number {
+/** The number of columns that makes canvas-shaped tiles as large as possible. */
+export function gridColumns(count: number, width: number, height: number, gap: number, canvas: Size = LANDSCAPE_CANVAS): number {
   let best = { columns: 1, tile: 0 };
   for (let columns = 1; columns <= count; columns += 1) {
     const rows = Math.ceil(count / columns);
     const byWidth = (width - gap * (columns - 1)) / columns;
-    const byHeight = (((height - gap * (rows - 1)) / rows) * CANVAS_WIDTH) / CANVAS_HEIGHT;
+    const byHeight = (((height - gap * (rows - 1)) / rows) * canvas.width) / canvas.height;
     const tile = Math.min(byWidth, byHeight);
     if (tile > best.tile) best = { columns, tile };
   }
@@ -116,11 +164,11 @@ function snapAxis(start: number, size: number, limit: number, reach: number): nu
   return candidates.find((candidate) => Math.abs(candidate - start) <= reach) ?? start;
 }
 
-export function moveBox(box: Rect, dx: number, dy: number, snap: number): Rect {
+export function moveBox(box: Rect, dx: number, dy: number, snap: number, canvas: Size = LANDSCAPE_CANVAS): Rect {
   return {
     ...box,
-    x: snapAxis(box.x + dx, box.width, CANVAS_WIDTH, snap),
-    y: snapAxis(box.y + dy, box.height, CANVAS_HEIGHT, snap),
+    x: snapAxis(box.x + dx, box.width, canvas.width, snap),
+    y: snapAxis(box.y + dy, box.height, canvas.height, snap),
   };
 }
 

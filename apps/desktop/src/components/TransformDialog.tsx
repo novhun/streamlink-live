@@ -1,4 +1,4 @@
-import { CANVAS_HEIGHT, CANVAS_WIDTH, clamp, NO_CROP } from '../lib/geometry';
+import { canvasSizeFor, clamp, NO_CROP } from '../lib/geometry';
 import { useStudioStore } from '../store/useStudioStore';
 import type { Crop, Source, Transform } from '../types';
 import { Button, Field, Modal, Switch } from './ui';
@@ -35,6 +35,8 @@ function NumberField({ label, value, min = -10_000, max = 10_000, disabled, onCh
 }
 
 export function TransformDialog({ source, onClose }: { source: Source; onClose: () => void }) {
+  const resolution = useStudioStore((state) => state.settings.video.resolution);
+  const canvasSize = canvasSizeFor(resolution);
   const { checkpoint, setTransform } = useStudioStore.getState();
   const { transform, locked } = source;
   const change = (patch: Partial<Transform>) => {
@@ -65,7 +67,7 @@ export function TransformDialog({ source, onClose }: { source: Source; onClose: 
           <Button disabled={locked} onClick={() => change({ crop: { ...NO_CROP }, opacity: 1, flipH: false, radius: 0 })}>
             Reset crop and effects
           </Button>
-          <Button disabled={locked} onClick={() => change({ x: (CANVAS_WIDTH - transform.width) / 2, y: (CANVAS_HEIGHT - transform.height) / 2 })}>
+          <Button disabled={locked} onClick={() => change({ x: (canvasSize.width - transform.width) / 2, y: (canvasSize.height - transform.height) / 2 })}>
             Center
           </Button>
           <Button tone="primary" onClick={onClose}>

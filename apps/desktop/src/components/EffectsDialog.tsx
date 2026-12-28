@@ -1,0 +1,135 @@
+import { useRef } from 'react';
+import { DEFAULT_EFFECTS, EFFECT_PRESETS, hasActiveEffects, presetEffects } from '../lib/effects';
+import { useStudioStore } from '../store/useStudioStore';
+import type { EffectPreset, Source, SourceEffects } from '../types';
+import { Button, cx, Field, Modal, Switch } from './ui';
+
+interface SliderRowProps {
+  label: string;
+  value: number;
+  unit: string;
+  min: number;
+  max: number;
+  step?: number;
+  onChange: (value: number) => void;
+}
+
+function SliderRow({ label, value, unit, min, max, step = 1, onChange }: SliderRowProps) {
+  return (
+    <Field label={`${label}: ${value}${unit}`}>
+      {(id) => (
+        <input
+          id={id}
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          className="w-full accent-accent"
+          onChange={(event) => onChange(Number(event.target.value))}
+        />
+      )}
+    </Field>
+  );
+}
+
+export function EffectsDialog({ source, onClose }: { source: Source; onClose: () => void }) {
+  const { checkpoint, setEffects, resetEffects } = useStudioStore.getState();
+  const savedCheckpoint = useRef(false);
+  const effects: SourceEffects = { ...DEFAULT_EFFECTS, ...source.effects };
+
+  const change = (patch: Partial<SourceEffects>) => {
+    if (!savedCheckpoint.current) {
+      checkpoint();
+      savedCheckpoint.current = true;
+    }
+    setEffects(source.id, { preset: 'none', ...patch });
+  };
+
+  const applyPreset = (id: EffectPreset) => {
+    if (!savedCheckpoint.current) {
+      checkpoint();
+      savedCheckpoint.current = true;
+    }
+    setEffects(source.id, presetEffects(id));
+  };
+
+  return (
+    <Modal
+      title={`Effects: ${source.name}`}
+      width="max-w-2xl"
+      onClose={onClose}
+      footer={
+        <>
+          <Button disabled={!hasActiveEffects(effects)} onClick={() => resetEffects(source.id)}>
+            Reset effects
+          </Button>
+          <Button tone="primary" onClick={onClose}>
+            Done
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-5">
+        <section>
+          <div className="mb-2 text-xs font-medium text-muted">Presets</div>
+          <div className="flex flex-wrap gap-1.5">
+            {EFFECT_PRESETS.map((preset) => {
+              const active = effects.preset === preset.id && (preset.id !== 'none' || !hasActiveEffects(effects));
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={active}
+                  className={cx(
+                    'h-7 rounded-md border px-2.5 text-xs font-medium',
+                    active ? 'border-accent bg-accent/20 text-white' : 'border-line bg-well text-muted hover:bg-raised hover:text-ink',
+                  )}
+                  onClick={() => applyPreset(preset.id)}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="grid grid-cols-2 gap-x-5 gap-y-3">
+          <SliderRow label="Brightness" value={effects.brightness} unit="%" min={0} max={200} onChange={(brightness) => change({ brightness })} />
+          <SliderRow label="Contrast" value={effects.contrast} unit="%" min={0} max={200} onChange={(contrast) => change({ contrast })} />
+          <SliderRow label="Saturation" value={effects.saturate} unit="%" min={0} max={200} onChange={(saturate) => change({ saturate })} />
+          <SliderRow label="Hue shift" value={effects.hueRotate} unit="°" min={-180} max={180} onChange={(hueRotate) => change({ hueRotate })} />
+        </section>
+
+        <section className="grid grid-cols-2 gap-x-5 gap-y-3 border-t border-line pt-4">
+          <SliderRow label="Blur" value={effects.blur} unit="px" min={0} max={30} onChange={(blur) => change({ blur })} />
+          <SliderRow label="Vignette" value={effects.vignette} unit="%" min={0} max={100} onChange={(vignette) => change({ vignette })} />
+          <SliderRow label="Grayscale" value={effects.grayscale} unit="%" min={0} max={100} onChange={(grayscale) => change({ grayscale })} />
+          <SliderRow label="Sepia" value={effects.sepia} unit="%" min={0} max={100} onChange={(sepia) => change({ sepia })} />
+          <SliderRow label="Invert" value={effects.invert} unit="%" min={0} max={100} onChange={(invert) => change({ invert })} />
+        </section>
+
+        <section className="grid grid-cols-3 items-end gap-4 border-t border-line pt-4">
+          <SliderRow label="Border" value={effects.borderWidth} unit="px" min={0} max={24} onChange={(borderWidth) => change({ borderWidth })} />
+          <Field label="Border color">
+            {(id) => (
+              <div className="flex items-center gap-2">
+                <input
+                  id={id}
+                  type="color"
+                  value={effects.borderColor}
+                  className="h-8 w-10 cursor-pointer rounded border border-line bg-well p-0.5"
+                  onChange={(event) => change({ borderColor: event.target.value })}
+                />
+                <span className="font-mono text-xs text-muted">{effects.borderColor}</span>
+              </div>
+            )}
+          </Field>
+          <div className="flex h-8 items-center">
+            <Switch compact label="Drop shadow" checked={effects.shadow} onChange={(shadow) => change({ shadow })} />
+          </div>
+        </section>
+      </div>
+    </Modal>
+  );
+}

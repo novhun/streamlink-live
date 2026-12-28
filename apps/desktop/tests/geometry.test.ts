@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cropBox, fitToCanvas, freeSpot, gridColumns, handleAt, moveBox, NO_CROP, placeMedia, resizeBox } from '../src/lib/geometry';
+import { cssFilterFor, DEFAULT_EFFECTS, hasActiveEffects, presetEffects } from '../src/lib/effects';
+import { canvasSizeFor, cropBox, fitToCanvas, freeSpot, gridColumns, handleAt, LANDSCAPE_CANVAS, moveBox, NO_CROP, placeMedia, PORTRAIT_CANVAS, remapBoxForCanvas, resizeBox, toggleResolutionOrientation } from '../src/lib/geometry';
 import type { Transform } from '../src/types';
 
 const box = { x: 100, y: 100, width: 400, height: 200 };
@@ -72,4 +73,42 @@ it('puts a new camera beside the ones already there', () => {
   expect(freeSpot(box, [box])).toEqual({ x: 900, y: 760 });
   const row = [box, { ...box, x: 900 }, { ...box, x: 400 }];
   expect(freeSpot(box, row)).toEqual({ x: 1400, y: 470 });
+});
+
+describe('portrait 9:16 support', () => {
+  it('switches resolutions and canvas dimensions between 16:9 and 9:16', () => {
+    expect(toggleResolutionOrientation('1920x1080')).toBe('1080x1920');
+    expect(toggleResolutionOrientation('1080x1920')).toBe('1920x1080');
+    expect(toggleResolutionOrientation('1280x720')).toBe('720x1280');
+    expect(canvasSizeFor('1080x1920')).toEqual(PORTRAIT_CANVAS);
+    expect(canvasSizeFor('1920x1080')).toEqual(LANDSCAPE_CANVAS);
+  });
+
+  it('remaps full-screen and PiP boxes cleanly between landscape and portrait', () => {
+    expect(remapBoxForCanvas({ x: 0, y: 0, width: 1920, height: 1080 }, LANDSCAPE_CANVAS, PORTRAIT_CANVAS)).toEqual({
+      x: 0,
+      y: 0,
+      width: 1080,
+      height: 1920,
+    });
+    const pip = remapBoxForCanvas({ x: 1400, y: 770, width: 480, height: 270 }, LANDSCAPE_CANVAS, PORTRAIT_CANVAS);
+    expect(pip.x).toBeGreaterThanOrEqual(0);
+    expect(pip.x + pip.width).toBeLessThanOrEqual(PORTRAIT_CANVAS.width);
+    expect(pip.y + pip.height).toBeLessThanOrEqual(PORTRAIT_CANVAS.height);
+  });
+
+  it('fits sources to portrait canvas', () => {
+    expect(fitToCanvas(9 / 16, PORTRAIT_CANVAS)).toEqual({ x: 0, y: 0, width: 1080, height: 1920 });
+  });
+});
+
+describe('source effects', () => {
+  it('produces no filter by default and builds CSS filter strings when active', () => {
+    expect(hasActiveEffects(DEFAULT_EFFECTS)).toBe(false);
+    expect(cssFilterFor(DEFAULT_EFFECTS)).toBe('none');
+    const bw = presetEffects('bw');
+    expect(hasActiveEffects(bw)).toBe(true);
+    expect(cssFilterFor(bw)).toContain('grayscale(100%)');
+    expect(cssFilterFor(bw)).toContain('contrast(118%)');
+  });
 });
