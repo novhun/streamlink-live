@@ -3,7 +3,8 @@ import { existsSync, statSync } from 'node:fs';
 import { join, normalize, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BrowserSources } from './browserSources';
-import type { CaptureKind, CaptureTarget, MediaAccess, PrivacyPane } from './shared';
+import { buildNativeMenu } from './menu';
+import type { CaptureKind, CaptureTarget, MediaAccess, MenuCommand, NativeMenuState, PrivacyPane } from './shared';
 import { Sidecar } from './sidecar';
 
 const APP_ORIGIN = 'app://streamlink';
@@ -218,22 +219,17 @@ function registerIpc(): void {
   handle('browser-close', (id: string) => browserSources.close(id));
 
   ipcMain.on('set-live', (_event, value: boolean) => (live = value));
+  ipcMain.on('sync-menu', (_event, state: NativeMenuState) => setNativeMenu(state));
   ipcMain.on('toggle-full-screen', () => studio?.setFullScreen(!studio.isFullScreen()));
   ipcMain.on('quit', () => void requestQuit());
 }
 
-function setNativeMenu(): void {
-  // macOS needs a native menu for the standard shortcuts. The studio draws its own menus.
-  const template: Electron.MenuItemConstructorOptions[] = [
-    { role: 'appMenu' },
-    {
-      label: 'Edit',
-      submenu: [{ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }],
-    },
-    { role: 'windowMenu' },
-  ];
-  if (!app.isPackaged) template.push({ label: 'Developer', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }] });
-  Menu.setApplicationMenu(isMac || !app.isPackaged ? Menu.buildFromTemplate(template) : null);
+function sendMenuCommand(command: MenuCommand): void {
+  studioContents()?.send('menu-command', command);
+}
+
+function setNativeMenu(state: NativeMenuState | null = null): void {
+  Menu.setApplicationMenu(buildNativeMenu(state, sendMenuCommand, () => void requestQuit()));
 }
 
 if (!app.requestSingleInstanceLock()) {

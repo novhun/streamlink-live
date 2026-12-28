@@ -25,6 +25,70 @@ export interface BrowserFrame {
 export type MediaAccess = 'not-determined' | 'granted' | 'denied' | 'restricted' | 'unknown';
 export type PrivacyPane = 'camera' | 'microphone' | 'screen';
 
+export interface NativeMenuState {
+  canUndo: boolean;
+  canRedo: boolean;
+  hasSource: boolean;
+  sourceVisible: boolean;
+  sourceLocked: boolean;
+  canMoveSourceUp: boolean;
+  canMoveSourceDown: boolean;
+  canDeleteScene: boolean;
+  sceneMuted: boolean;
+  studioMode: boolean;
+  multiview: boolean;
+  multiviewWindow: boolean;
+  safeAreas: boolean;
+  portrait: boolean;
+  streaming: boolean;
+  recording: boolean;
+  virtualcam: boolean;
+  streamArmed: boolean;
+  recordArmed: boolean;
+  hasFolder: boolean;
+  hasInfo: boolean;
+  desktopMuted: boolean;
+  micMuted: boolean;
+  phoneMuted: boolean;
+  scenes: { id: string; name: string; selected: boolean }[];
+  phones: { slot: number; name: string }[];
+}
+
+export type MenuCommand =
+  | { type: 'settings'; tab?: 'stream' | 'video' | 'recording' | 'audio' | 'camera' | 'hotkeys' }
+  | { type: 'open-recordings' }
+  | { type: 'undo' }
+  | { type: 'redo' }
+  | { type: 'add-source'; sourceType: 'display' | 'window' | 'wificam' | 'ipcam' | 'webcam' | 'image' | 'text' | 'browser' }
+  | { type: 'source-rename' }
+  | { type: 'source-settings' }
+  | { type: 'source-effects' }
+  | { type: 'source-transform' }
+  | { type: 'source-fit' }
+  | { type: 'source-duplicate' }
+  | { type: 'source-toggle-visible' }
+  | { type: 'source-toggle-locked' }
+  | { type: 'source-move'; offset: -1 | 1 }
+  | { type: 'source-remove' }
+  | { type: 'set-orientation'; portrait: boolean }
+  | { type: 'toggle-studio-mode' }
+  | { type: 'toggle-multiview' }
+  | { type: 'toggle-multiview-window' }
+  | { type: 'toggle-safe-areas' }
+  | { type: 'scene-add' }
+  | { type: 'scene-rename' }
+  | { type: 'scene-duplicate' }
+  | { type: 'scene-toggle-mute' }
+  | { type: 'scene-delete' }
+  | { type: 'scene-select'; id: string }
+  | { type: 'toggle-output'; kind: 'stream' | 'record' | 'virtualcam' }
+  | { type: 'toggle-channel-mute'; channel: 'desktop' | 'mic' | 'phone' }
+  | { type: 'wifi-copy-link' }
+  | { type: 'wifi-new-code' }
+  | { type: 'wifi-certificate' }
+  | { type: 'wifi-disconnect'; slot: number }
+  | { type: 'help' };
+
 export interface DesktopBridge {
   platform: string;
   backend(): Promise<BackendEndpoint>;
@@ -43,6 +107,8 @@ export interface DesktopBridge {
   onBrowserFrame(callback: (frame: BrowserFrame) => void): () => void;
   onBrowserError(callback: (id: string, message: string) => void): () => void;
   setLive(live: boolean): void;
+  syncMenu(state: NativeMenuState): void;
+  onMenuCommand(callback: (command: MenuCommand) => void): () => void;
   onPrepareQuit(callback: () => Promise<void>): () => void;
   toggleFullScreen(): void;
   quit(): void;

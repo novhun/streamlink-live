@@ -9,8 +9,10 @@ import { SourceList } from './components/SourceList';
 import { StatusRow } from './components/StatusRow';
 import { TelemetryBar } from './components/TelemetryBar';
 import { Toasts } from './components/Toasts';
+import { Toolbar } from './components/Toolbar';
 import { TransitionsPanel } from './components/TransitionsPanel';
 import { WifiCamCard } from './components/WifiCamCard';
+import { useNativeMenu } from './hooks/useNativeMenu';
 import { useShortcuts } from './hooks/useShortcuts';
 import { useStudioSession } from './hooks/useStudioSession';
 import { useTelemetry } from './hooks/useTelemetry';
@@ -21,9 +23,11 @@ export function App() {
   useTelemetry(ready, generation);
   useWebRTC(ready, generation);
   useShortcuts();
+  useNativeMenu();
   return (
     <div className="flex h-full flex-col">
       <MenuBar />
+      <Toolbar />
       <StatusRow />
       <main className="flex min-h-0 flex-1 gap-2 p-2">
         <div className="flex min-w-0 flex-1 flex-col gap-2">

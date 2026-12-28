@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import type { BackendEndpoint, BrowserFrame, DesktopBridge } from './shared';
+import type { BackendEndpoint, BrowserFrame, DesktopBridge, MenuCommand } from './shared';
 
 function listen<Args extends unknown[]>(channel: string, callback: (...args: Args) => void): () => void {
   const handler = (_event: IpcRendererEvent, ...args: unknown[]) => callback(...(args as Args));
@@ -24,6 +24,8 @@ const bridge: DesktopBridge = {
   onBrowserFrame: (callback) => listen<[BrowserFrame]>('browser-frame', callback),
   onBrowserError: (callback) => listen<[string, string]>('browser-error', callback),
   setLive: (live) => ipcRenderer.send('set-live', live),
+  syncMenu: (state) => ipcRenderer.send('sync-menu', state),
+  onMenuCommand: (callback) => listen<[MenuCommand]>('menu-command', callback),
   onPrepareQuit: (callback) =>
     listen('prepare-quit', () => {
       void callback().finally(() => ipcRenderer.send('ready-to-quit'));
