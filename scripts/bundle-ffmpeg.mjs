@@ -17,5 +17,8 @@ const target = join(folder, process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpe
 mkdirSync(folder, { recursive: true });
 copyFileSync(source, target);
 chmodSync(target, 0o755);
-if (source === packaged) copyFileSync(join(dirname(packaged), 'ffmpeg.LICENSE'), join(folder, 'ffmpeg.LICENSE'));
+if (source === packaged) {
+  const license = [`${packaged}.LICENSE`, join(dirname(packaged), 'ffmpeg.LICENSE'), join(dirname(packaged), 'LICENSE')].find(existsSync);
+  if (license) copyFileSync(license, join(folder, 'ffmpeg.LICENSE'));
+}
 console.log(execFileSync(target, ['-version'], { encoding: 'utf8' }).split('\n')[0]);

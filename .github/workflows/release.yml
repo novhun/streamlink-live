@@ -106,11 +106,18 @@ jobs:
           npm run test -w @streamlink/desktop
 
       - name: Build packaged installer
+        shell: bash
         env:
-          CSC_LINK: ${{ secrets.CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
-          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.CSC_LINK != '' && 'true' || 'false' }}
-        run: npm run dist
+          RAW_CSC_LINK: ${{ secrets.CSC_LINK }}
+          RAW_CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: |
+          if [[ -n "$RAW_CSC_LINK" ]]; then
+            export CSC_LINK="$RAW_CSC_LINK"
+            export CSC_KEY_PASSWORD="$RAW_CSC_KEY_PASSWORD"
+          else
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+          fi
+          npm run dist
 
       - name: Upload installer artifacts
         uses: actions/upload-artifact@v4
