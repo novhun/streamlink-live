@@ -12,6 +12,7 @@ import logging
 import os
 import re
 import shutil
+import ssl
 import subprocess
 import sys
 import time
@@ -89,10 +90,74 @@ class FFmpegBuild:
     version: str
     protocols: set[str]
     encoders: list[str]
+    secure_transport: bool = False
 
     @property
     def best_encoder(self) -> str:
         return self.encoders[0]
+
+
+class RtmpsTunnel:
+    """Local TCP-to-TLS bridge so macOS SecureTransport FFmpeg builds work with TLS 1.3 RTMPS (e.g. Facebook Live)."""
+
+    def __init__(self, remote_host: str, remote_port: int) -> None:
+        self.remote_host = remote_host
+        self.remote_port = remote_port
+        self.port = 0
+        self._server: asyncio.AbstractServer | None = None
+        self._tasks: set[asyncio.Task[None]] = set()
+
+    async def start(self) -> int:
+        self._server = await asyncio.start_server(self._handle, "127.0.0.1", 0)
+        sock = self._server.sockets[0]
+        self.port = sock.getsockname()[1]
+        return self.port
+
+    async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        remote_writer: asyncio.StreamWriter | None = None
+        try:
+            ctx = ssl.create_default_context()
+            remote_reader, remote_writer = await asyncio.open_connection(
+                self.remote_host, self.remote_port, ssl=ctx, server_hostname=self.remote_host
+            )
+
+            async def pipe(src: asyncio.StreamReader, dst: asyncio.StreamWriter) -> None:
+                try:
+                    while chunk := await src.read(65536):
+                        dst.write(chunk)
+                        await dst.drain()
+                except (ConnectionError, OSError, asyncio.CancelledError):
+                    pass
+                finally:
+                    try:
+                        dst.close()
+                    except Exception:
+                        pass
+
+            t1 = asyncio.create_task(pipe(reader, remote_writer))
+            t2 = asyncio.create_task(pipe(remote_reader, writer))
+            self._tasks.update((t1, t2))
+            await asyncio.gather(t1, t2, return_exceptions=True)
+            self._tasks.discard(t1)
+            self._tasks.discard(t2)
+        except Exception as exc:
+            log.warning("RTMPS TLS tunnel to %s:%s failed: %s", self.remote_host, self.remote_port, exc)
+        finally:
+            for w in (writer, remote_writer):
+                if w is not None:
+                    try:
+                        w.close()
+                    except Exception:
+                        pass
+
+    async def close(self) -> None:
+        for task in list(self._tasks):
+            task.cancel()
+        self._tasks.clear()
+        if self._server is not None:
+            self._server.close()
+            await self._server.wait_closed()
+            self._server = None
 
 
 def _encoder_works(binary: str, encoder: str) -> bool:
@@ -123,7 +188,17 @@ def inspect_build(binary: str) -> FFmpegBuild | None:
     encoders = [e for e in wanted if f" {e} " in listed and _encoder_works(binary, e)]
     if not encoders:
         return None
-    return FFmpegBuild(binary, match.group(1), set(output_protocols), encoders)
+    vout = version.stdout
+    # On macOS, FFmpeg defaults to Apple's deprecated SecureTransport unless OpenSSL/GnuTLS/mbedTLS is enabled.
+    # SecureTransport hangs/drops on Facebook Live's TLS 1.3 RTMPS servers.
+    secure_transport = (
+        sys.platform == "darwin"
+        and "rtmps" in output_protocols
+        and "--enable-openssl" not in vout
+        and "--enable-gnutls" not in vout
+        and "--enable-mbedtls" not in vout
+    )
+    return FFmpegBuild(binary, match.group(1), set(output_protocols), encoders, secure_transport)
 
 
 class FFmpegToolkit:
@@ -136,19 +211,24 @@ class FFmpegToolkit:
     def detect(cls) -> FFmpegToolkit:
         builds = [b for b in map(inspect_build, _candidate_binaries()) if b]
         for build in builds:
-            log.info("FFmpeg %s at %s, encoders %s", build.version, build.path, build.encoders)
+            log.info("FFmpeg %s at %s, encoders %s, secure_transport=%s", build.version, build.path, build.encoders, build.secure_transport)
         return cls(builds)
 
     def build_for(self, protocol: str | None = None) -> FFmpegBuild:
         if not self.builds:
             raise FFmpegError("FFmpeg was not found. Run `npm run setup`, or install FFmpeg and restart.")
-        for build in self.builds:
-            if protocol is None or protocol in build.protocols:
-                return build
-        raise FFmpegError(
-            f"The installed FFmpeg can't send {protocol.upper() if protocol else ''}. "
-            "Install an FFmpeg build that includes it, and restart."
-        )
+        matching = [b for b in self.builds if protocol is None or protocol in b.protocols]
+        if not matching:
+            raise FFmpegError(
+                f"The installed FFmpeg can't send {protocol.upper() if protocol else ''}. "
+                "Install an FFmpeg build that includes it, and restart."
+            )
+        # Prefer OpenSSL/GnuTLS FFmpeg builds for RTMPS because macOS SecureTransport breaks on TLS 1.3 ingest (e.g. Facebook Live).
+        if protocol == "rtmps":
+            for build in matching:
+                if not build.secure_transport:
+                    return build
+        return matching[0]
 
     def describe(self) -> dict[str, Any]:
         if not self.builds:
@@ -237,12 +317,21 @@ def record_command(build: FFmpegBuild, s: OutputSettings, encoder: str, target: 
     return [build.path, *_input_args(), *_encode_args(s, encoder), "-f", container, str(target)]
 
 
-def stream_command(build: FFmpegBuild, s: OutputSettings, encoder: str, url: str) -> list[str]:
-    facebook = _is_facebook_url(url)
+def stream_command(
+    build: FFmpegBuild,
+    s: OutputSettings,
+    encoder: str,
+    url: str,
+    *,
+    tcurl: str | None = None,
+) -> list[str]:
+    facebook = _is_facebook_url(tcurl or url)
     if url.startswith("srt://"):
         muxer = ["-f", "mpegts"]
     else:
-        muxer = ["-rtmp_live", "live", "-flvflags", "no_duration_filesize", "-f", "flv"]
+        muxer = ["-flvflags", "no_duration_filesize", "-f", "flv"]
+        if tcurl:
+            muxer = ["-rtmp_tcurl", tcurl, *muxer]
     return [build.path, *_input_args(), *_encode_args(s, encoder, facebook=facebook), *muxer, url]
 
 
@@ -373,6 +462,7 @@ class OutputProcess:
         self._process: asyncio.subprocess.Process | None = None
         self._ps: psutil.Process | None = None
         self._watcher: asyncio.Task[None] | None = None
+        self._tunnel: RtmpsTunnel | None = None
         self._stop_requested = False
         self._write_lock = asyncio.Lock()
 
@@ -406,6 +496,7 @@ class OutputProcess:
         encoder: str | None,
         secrets: list[str] | None = None,
         on_stdout: Callable[[asyncio.StreamReader], Awaitable[None]] | None = None,
+        tunnel: RtmpsTunnel | None = None,
     ) -> None:
         if self.active:
             raise FFmpegError(f"The {self.kind} output is already running.")
@@ -413,6 +504,7 @@ class OutputProcess:
         self._log.clear()
         self._secrets = [s for s in (secrets or []) if s]
         self._stop_requested = False
+        self._tunnel = tunnel
         self.target, self.encoder = target, encoder
         self.state = "starting"
         log.info("Starting %s: %s", self.kind, self._redact(" ".join(command)))
@@ -426,6 +518,9 @@ class OutputProcess:
                 creationflags=_NO_WINDOW,
             )
         except OSError as exc:
+            if self._tunnel is not None:
+                await self._tunnel.close()
+                self._tunnel = None
             await self._set("error", f"FFmpeg could not start: {exc.strerror}.")
             raise FFmpegError(self.error or "FFmpeg could not start.") from exc
         try:
@@ -495,6 +590,9 @@ class OutputProcess:
         code = await process.wait()
         if consumer:
             await asyncio.gather(consumer, return_exceptions=True)
+        if self._tunnel is not None:
+            await self._tunnel.close()
+            self._tunnel = None
         self._process = self._ps = None
         produced = self.parser.stats.frame > 0
         if self._stop_requested and (code == 0 or produced):

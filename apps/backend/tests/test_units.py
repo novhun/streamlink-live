@@ -72,17 +72,23 @@ def test_stream_url(server, key, expected):
     assert stream_url(server, key) == expected
 
 
-def test_facebook_stream_command_uses_44100_and_128k_and_rtmp_live():
-    build = FFmpegBuild("ffmpeg", "7", {"rtmps"}, ["libx264"])
+def test_facebook_stream_command_uses_44100_and_128k_and_prefers_non_secure_transport():
+    from ffmpeg_ctrl import FFmpegToolkit
+
+    st_build = FFmpegBuild("ffmpeg-st", "6.0", {"rtmps", "rtmp"}, ["libx264"], secure_transport=True)
+    ossl_build = FFmpegBuild("ffmpeg-ossl", "8.0", {"rtmps", "rtmp"}, ["libx264"], secure_transport=False)
+    toolkit = FFmpegToolkit([st_build, ossl_build])
+    assert toolkit.build_for("rtmps") is ossl_build
+
     cmd = stream_command(
-        build,
+        ossl_build,
         OutputSettings(width=1280, height=720, fps=30, bitrate=3500, audio_bitrate=256),
         "libx264",
         "rtmps://live-api-s.facebook.com:443/rtmp/FB-123",
     )
     assert cmd[cmd.index("-ar") + 1] == "44100"
     assert cmd[cmd.index("-b:a") + 1] == "128k"
-    assert "-rtmp_live" in cmd and cmd[cmd.index("-rtmp_live") + 1] == "live"
+    assert "-rtmp_live" not in cmd
     assert "-force_key_frames" in cmd
 
 

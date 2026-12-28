@@ -35,12 +35,14 @@ from pydantic import BaseModel, Field
 
 from cert_gen import CertificateBundle, ensure_certificates
 from config_store import ConfigStore
+from urllib.parse import urlsplit
 from ffmpeg_ctrl import (
     FFmpegError,
     FFmpegToolkit,
     Kind,
     OutputProcess,
     OutputSettings,
+    RtmpsTunnel,
     record_command,
     recording_path,
     resolve_encoder,
@@ -291,11 +293,24 @@ def create_control_app(studio: Studio) -> FastAPI:
         build, settings = studio.toolkit.build_for(url.split(":", 1)[0]), body.output()
         encoder = resolve_encoder(build, settings.encoder)
         output = studio.outputs["stream"]
+        tunnel: RtmpsTunnel | None = None
+        push_url = url
+        tcurl: str | None = None
+        if url.startswith("rtmps://") and build.secure_transport:
+            parts = urlsplit(url)
+            assert parts.hostname is not None
+            tunnel = RtmpsTunnel(parts.hostname, parts.port or 443)
+            local_port = await tunnel.start()
+            path_q = parts.path + (f"?{parts.query}" if parts.query else "")
+            push_url = f"rtmp://127.0.0.1:{local_port}{path_q}"
+            app_name = parts.path.strip("/").split("/", 1)[0]
+            tcurl = f"rtmps://{parts.hostname}:{parts.port or 443}/{app_name}"
         await output.start(
-            stream_command(build, settings, encoder, url),
+            stream_command(build, settings, encoder, push_url, tcurl=tcurl),
             target=body.server,
             encoder=encoder,
             secrets=[body.key.strip(), url.removeprefix(body.server.strip()).lstrip("/")],
+            tunnel=tunnel,
         )
         return output.snapshot()
 
