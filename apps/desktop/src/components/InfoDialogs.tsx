@@ -1,9 +1,11 @@
 import { QRCodeSVG } from 'qrcode.react';
 import logo from '../assets/logo.webp';
 import { SHORTCUTS } from '../hooks/useShortcuts';
+import { HOTKEY_GROUPS } from '../lib/hotkeys';
 import { useRuntimeStore } from '../store/useRuntimeStore';
+import { useStudioStore } from '../store/useStudioStore';
 import { shortcutText } from './Menu';
-import { Modal } from './ui';
+import { Button, Modal } from './ui';
 
 export function CertificateDialog({ onClose }: { onClose: () => void }) {
   const info = useRuntimeStore((state) => state.info);
@@ -43,8 +45,26 @@ export function CertificateDialog({ onClose }: { onClose: () => void }) {
 
 export function HelpDialog({ onClose }: { onClose: () => void }) {
   const info = useRuntimeStore((state) => state.info);
+  const hotkeys = useStudioStore((state) => state.settings.hotkeys);
+  const openDialog = useStudioStore((state) => state.openDialog);
+  const bound = HOTKEY_GROUPS.flatMap((group) =>
+    group.items
+      .filter((item) => hotkeys[item.action])
+      .map((item): [string, string] => [hotkeys[item.action], item.label]),
+  );
   return (
-    <Modal title="Shortcuts and version" onClose={onClose}>
+    <Modal
+      title="Shortcuts and version"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={() => openDialog({ kind: 'settings', tab: 'hotkeys' })}>Customize hotkeys…</Button>
+          <Button tone="primary" onClick={onClose}>
+            Done
+          </Button>
+        </>
+      }
+    >
       <div className="mb-5 flex items-center gap-3.5 border-b border-line pb-4">
         <img src={logo} alt="StreamLink Live" className="size-14 shrink-0 rounded-lg border border-line object-cover" />
         <div>
@@ -54,9 +74,9 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
           </p>
         </div>
       </div>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2">
-        {SHORTCUTS.map(([keys, action]) => (
-          <div key={keys} className="contents">
+      <dl className="grid max-h-[50vh] grid-cols-[auto_1fr] gap-x-5 gap-y-2 overflow-y-auto pr-1">
+        {[...bound, ...SHORTCUTS].map(([keys, action], index) => (
+          <div key={keys + action + index} className="contents">
             <dt className="font-medium whitespace-nowrap">{shortcutText(keys)}</dt>
             <dd className="text-muted">{shortcutText(action)}</dd>
           </div>

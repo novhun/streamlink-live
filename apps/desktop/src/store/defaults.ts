@@ -1,5 +1,6 @@
 import { DEFAULT_EFFECTS } from '../lib/effects';
 import { CANVAS_HEIGHT, CANVAS_WIDTH, LANDSCAPE_CANVAS, NO_CROP, type Rect, type Size } from '../lib/geometry';
+import { DEFAULT_HOTKEYS } from '../lib/hotkeys';
 import { layoutText } from '../lib/text';
 import {
   type AudioChannel,
@@ -152,9 +153,9 @@ export function defaultConfig(): StudioConfig {
     activeSceneId: live.id,
     studioMode: false,
     audio: {
-      desktop: { volumeDb: 0, muted: false, device: 'loopback' },
-      mic: { volumeDb: 0, muted: false, device: 'default' },
-      phone: { volumeDb: 0, muted: false, device: 'phone' },
+      desktop: { volumeDb: 0, muted: false, device: 'loopback', delayMs: 0, monitor: false },
+      mic: { volumeDb: 0, muted: false, device: 'default', delayMs: 0, monitor: false },
+      phone: { volumeDb: 0, muted: false, device: 'phone', delayMs: 0, monitor: false },
     },
     transition: { type: 'fade', duration: 300 },
     armed: { stream: true, record: true },
@@ -164,7 +165,9 @@ export function defaultConfig(): StudioConfig {
       stream: { service: 'youtube', server: STREAM_SERVERS.youtube, key: '' },
       video: { resolution: '1920x1080', fps: 60, bitrate: 6000, encoder: 'auto' },
       recording: { directory: '', container: 'mp4', bitrate: 16000 },
+      audio: { bitrate: 160, noiseSuppression: false, echoCancellation: false, autoGainControl: false },
       network: { preferredIp: '' },
+      hotkeys: { ...DEFAULT_HOTKEYS },
     },
   };
 }
@@ -210,7 +213,9 @@ export function restoreConfig(saved: unknown): StudioConfig {
       stream: { ...base.settings.stream, ...settings?.stream },
       video: { ...base.settings.video, ...settings?.video },
       recording: { ...base.settings.recording, ...settings?.recording },
+      audio: { ...base.settings.audio, ...settings?.audio },
       network: { ...base.settings.network, ...settings?.network },
+      hotkeys: { ...base.settings.hotkeys, ...settings?.hotkeys },
     },
   };
 }

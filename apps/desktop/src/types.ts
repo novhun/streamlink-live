@@ -120,7 +120,37 @@ export interface AudioChannel {
   muted: boolean;
   /** `loopback` is the system's sound, `default` the default input, or a device id. */
   device: string;
+  /** Audio sync delay in milliseconds (0..1000). */
+  delayMs: number;
+  /** Play this channel to the local monitoring output (speakers/headphones). */
+  monitor: boolean;
 }
+
+export type AudioBitrate = 96 | 128 | 160 | 192 | 256 | 320;
+
+export type HotkeyAction =
+  | 'stream'
+  | 'record'
+  | 'virtualcam'
+  | 'transition'
+  | 'studioMode'
+  | 'multiview'
+  | 'portrait'
+  | 'muteScene'
+  | 'muteDesktop'
+  | 'muteMic'
+  | 'mutePhone'
+  | 'scene1'
+  | 'scene2'
+  | 'scene3'
+  | 'scene4'
+  | 'scene5'
+  | 'scene6'
+  | 'scene7'
+  | 'scene8'
+  | 'scene9';
+
+export type Hotkeys = Record<HotkeyAction, string>;
 
 export type TransitionType = 'cut' | 'fade';
 export type StreamService = 'youtube' | 'facebook' | 'tiktok' | 'custom';
@@ -132,7 +162,9 @@ export interface StudioSettings {
   stream: { service: StreamService; server: string; key: string };
   video: { resolution: Resolution; fps: 30 | 60; bitrate: number; encoder: EncoderChoice };
   recording: { directory: string; container: 'mp4' | 'mkv'; bitrate: number };
+  audio: { bitrate: AudioBitrate; noiseSuppression: boolean; echoCancellation: boolean; autoGainControl: boolean };
   network: { preferredIp: string };
+  hotkeys: Hotkeys;
 }
 
 export const MAX_PHONES = 4;

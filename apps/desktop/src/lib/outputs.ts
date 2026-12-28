@@ -25,9 +25,9 @@ const sessions = new Map<OutputKind, Session>();
 const retry = { attempt: 0, timer: 0, wanted: false };
 
 function requestBody(kind: OutputKind): Record<string, unknown> {
-  const { stream, video, recording } = useStudioStore.getState().settings;
+  const { stream, video, recording, audio } = useStudioStore.getState().settings;
   const [width, height] = video.resolution.split('x').map(Number);
-  const common = { width, height, fps: video.fps, encoder: video.encoder };
+  const common = { width, height, fps: video.fps, encoder: video.encoder, audioBitrate: audio.bitrate };
   if (kind === 'stream') return { ...common, bitrate: video.bitrate, server: stream.server, key: stream.key };
   if (kind === 'record') {
     return { ...common, bitrate: recording.bitrate, directory: recording.directory, container: recording.container };

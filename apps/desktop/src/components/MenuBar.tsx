@@ -35,10 +35,13 @@ function useMenus(): Record<string, MenuEntry[]> {
   const streaming = isOutputActive(outputs.stream);
   const recording = isOutputActive(outputs.record);
   const folder = studio.settings.recording.directory || info?.defaultRecordDir || '';
+  const hk = studio.settings.hotkeys;
 
   return {
     File: [
       { label: 'Settings…', shortcut: 'Mod+,', run: () => studio.openDialog({ kind: 'settings' }) },
+      { label: 'Audio settings…', run: () => studio.openDialog({ kind: 'settings', tab: 'audio' }) },
+      { label: 'Hotkeys…', run: () => studio.openDialog({ kind: 'settings', tab: 'hotkeys' }) },
       { label: 'Open recordings folder', disabled: !folder, run: () => void window.streamlink.openFolder(folder) },
       'separator',
       { label: 'Quit', run: () => window.streamlink.quit() },
@@ -57,9 +60,9 @@ function useMenus(): Record<string, MenuEntry[]> {
       { label: 'Remove source', shortcut: 'Delete', disabled: !source, run: () => source && studio.removeSource(source.id) },
     ],
     View: [
-      { label: 'Portrait mode (9:16)', checked: isPortraitResolution(studio.settings.video.resolution), disabled: streaming || recording || isOutputActive(outputs.virtualcam), run: studio.toggleOrientation },
-      { label: 'Studio mode', checked: studio.studioMode, run: () => studio.setStudioMode(!studio.studioMode) },
-      { label: 'Multiview', shortcut: 'Mod+Shift+M', checked: studio.multiview, run: studio.toggleMultiview },
+      { label: 'Portrait mode (9:16)', shortcut: hk.portrait || undefined, checked: isPortraitResolution(studio.settings.video.resolution), disabled: streaming || recording || isOutputActive(outputs.virtualcam), run: studio.toggleOrientation },
+      { label: 'Studio mode', shortcut: hk.studioMode || undefined, checked: studio.studioMode, run: () => studio.setStudioMode(!studio.studioMode) },
+      { label: 'Multiview', shortcut: hk.multiview || undefined, checked: studio.multiview, run: studio.toggleMultiview },
       { label: 'Safe areas', checked: studio.safeAreas, run: studio.toggleSafeAreas },
       'separator',
       { label: 'Full screen', run: () => window.streamlink.toggleFullScreen() },
@@ -73,9 +76,9 @@ function useMenus(): Record<string, MenuEntry[]> {
       ...studio.scenes.map((scene) => ({ label: scene.name, checked: scene.id === sceneId, run: () => studio.selectScene(scene.id) })),
     ],
     Tools: [
-      { label: streaming ? 'Stop streaming' : 'Start streaming', shortcut: 'Mod+Shift+S', disabled: !streaming && !studio.armed.stream, run: () => toggleOutput('stream') },
-      { label: recording ? 'Stop recording' : 'Start recording', shortcut: 'Mod+Shift+R', disabled: !recording && !studio.armed.record, run: () => toggleOutput('record') },
-      { label: 'Virtual camera', checked: isOutputActive(outputs.virtualcam), run: () => toggleOutput('virtualcam') },
+      { label: streaming ? 'Stop streaming' : 'Start streaming', shortcut: hk.stream || undefined, disabled: !streaming && !studio.armed.stream, run: () => toggleOutput('stream') },
+      { label: recording ? 'Stop recording' : 'Start recording', shortcut: hk.record || undefined, disabled: !recording && !studio.armed.record, run: () => toggleOutput('record') },
+      { label: 'Virtual camera', shortcut: hk.virtualcam || undefined, checked: isOutputActive(outputs.virtualcam), run: () => toggleOutput('virtualcam') },
     ],
     'Wi-Fi Camera': [
       { label: 'Copy camera link', disabled: !info, run: () => void copyCameraLink() },

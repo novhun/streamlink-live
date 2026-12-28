@@ -1,6 +1,9 @@
 import { useEffect } from 'react';
+import { matchesCombo } from '../lib/hotkeys';
 import { toggleOutput } from '../lib/outputs';
+import { isOutputActive, useRuntimeStore } from '../store/useRuntimeStore';
 import { selectedSource, useStudioStore } from '../store/useStudioStore';
+import type { HotkeyAction } from '../types';
 
 const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -10,11 +13,6 @@ const ARROWS: Record<string, [number, number]> = {
 };
 
 export const SHORTCUTS: [keys: string, action: string][] = [
-  ['Mod+Shift+S', 'Start or stop streaming'],
-  ['Mod+Shift+R', 'Start or stop recording'],
-  ['Mod+Enter', 'Studio mode: send the preview live'],
-  ['Mod+Shift+M', 'Show or hide the multiview'],
-  ['1 to 9', 'Go to a scene by its place in the list'],
   ['Mod+Z', 'Undo'],
   ['Mod+Shift+Z', 'Redo'],
   ['Mod+D', 'Duplicate the selected source'],
@@ -29,9 +27,71 @@ export const SHORTCUTS: [keys: string, action: string][] = [
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && target.matches('input:not([type=range]):not([type=checkbox]), textarea, select');
 
+function runHotkey(action: HotkeyAction): boolean {
+  const state = useStudioStore.getState();
+  switch (action) {
+    case 'stream':
+      toggleOutput('stream');
+      return true;
+    case 'record':
+      toggleOutput('record');
+      return true;
+    case 'virtualcam':
+      toggleOutput('virtualcam');
+      return true;
+    case 'transition':
+      if (!state.studioMode) return false;
+      state.takePreview(state.transition.type);
+      return true;
+    case 'studioMode':
+      state.setStudioMode(!state.studioMode);
+      return true;
+    case 'multiview':
+      state.toggleMultiview();
+      return true;
+    case 'portrait': {
+      const busy = Object.values(useRuntimeStore.getState().outputs).some(isOutputActive);
+      if (busy) return false;
+      state.toggleOrientation();
+      return true;
+    }
+    case 'muteScene':
+      state.toggleSceneMute(state.activeSceneId);
+      return true;
+    case 'muteDesktop':
+      state.setChannel('desktop', { muted: !state.audio.desktop.muted });
+      return true;
+    case 'muteMic':
+      state.setChannel('mic', { muted: !state.audio.mic.muted });
+      return true;
+    case 'mutePhone':
+      state.setChannel('phone', { muted: !state.audio.phone.muted });
+      return true;
+    default: {
+      if (action.startsWith('scene')) {
+        const index = Number(action.slice(5)) - 1;
+        const scene = state.scenes[index];
+        if (!scene) return false;
+        state.selectScene(scene.id);
+        return true;
+      }
+      return false;
+    }
+  }
+}
+
 function handle(event: KeyboardEvent): boolean {
   const state = useStudioStore.getState();
   if (state.dialog || isTyping(event.target)) return false;
+
+  // Check user-configured hotkeys first.
+  const entries = Object.entries(state.settings.hotkeys) as [HotkeyAction, string][];
+  for (const [action, combo] of entries) {
+    if (combo && matchesCombo(event, combo)) {
+      if (runHotkey(action)) return true;
+    }
+  }
+
   const mod = event.metaKey || event.ctrlKey;
   const key = event.key.toLowerCase();
   const source = selectedSource(state);
@@ -40,16 +100,7 @@ function handle(event: KeyboardEvent): boolean {
     else if (key === 'y') state.redo();
     else if (key === 'd' && source) state.duplicateSource(source.id);
     else if (key === ',') state.openDialog({ kind: 'settings' });
-    else if (key === 's' && event.shiftKey) toggleOutput('stream');
-    else if (key === 'r' && event.shiftKey) toggleOutput('record');
-    else if (key === 'm' && event.shiftKey) state.toggleMultiview();
-    else if (key === 'enter' && state.studioMode) state.takePreview(state.transition.type);
     else return false;
-    return true;
-  }
-  const scene = /^[1-9]$/.test(event.key) ? state.scenes[Number(event.key) - 1] : undefined;
-  if (scene) {
-    state.selectScene(scene.id);
     return true;
   }
   if (!source || (event.target instanceof HTMLElement && event.target.matches('input, [role=menuitem]'))) return false;

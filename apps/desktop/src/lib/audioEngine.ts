@@ -5,9 +5,12 @@ import { dbToGain, errorText, gainToDb } from './format';
 
 const SAMPLE_RATE = 48_000;
 const RAMP_SECONDS = 0.015;
+const MAX_DELAY_SECONDS = 1.0;
 
 interface Strip {
+  delay: DelayNode;
   gain: GainNode;
+  monitor: GainNode;
   analyser: AnalyserNode;
   samples: Float32Array<ArrayBuffer>;
   input: MediaStreamAudioSourceNode | null;
@@ -32,13 +35,19 @@ class AudioEngine {
   }
 
   private createStrip(): Strip {
+    const delay = this.context.createDelay(MAX_DELAY_SECONDS);
     const gain = this.context.createGain();
+    const monitor = this.context.createGain();
+    monitor.gain.value = 0;
     const analyser = this.context.createAnalyser();
     analyser.fftSize = 2048;
     analyser.smoothingTimeConstant = 0;
+    delay.connect(gain);
     gain.connect(analyser);
     gain.connect(this.master);
-    return { gain, analyser, samples: new Float32Array(analyser.fftSize), input: null, stream: null, request: 0 };
+    gain.connect(monitor);
+    monitor.connect(this.context.destination);
+    return { delay, gain, monitor, analyser, samples: new Float32Array(analyser.fftSize), input: null, stream: null, request: 0 };
   }
 
   start(): void {
@@ -46,11 +55,20 @@ class AudioEngine {
     window.startLoopback = () => this.captureLoopback();
     const store = useStudioStore;
     for (const id of ['desktop', 'mic', 'phone'] as const) {
-      store.subscribe((state) => state.audio[id], (channel) => this.applyLevel(id, channel), { fireImmediately: true });
+      store.subscribe((state) => state.audio[id], (channel) => this.applyChannel(id, channel), { fireImmediately: true });
     }
     for (const id of ['desktop', 'mic'] as const) {
       store.subscribe((state) => state.audio[id].device, (device) => void this.open(id, device), { fireImmediately: true });
     }
+    store.subscribe(
+      (state) => {
+        const { noiseSuppression, echoCancellation, autoGainControl } = state.settings.audio;
+        return `${noiseSuppression}:${echoCancellation}:${autoGainControl}`;
+      },
+      () => {
+        if (store.getState().audio.mic.device !== 'none') void this.reopen('mic');
+      },
+    );
     store.subscribe(
       (state) => Boolean(activeScene(state)?.muted),
       (muted) => this.ramp(this.master.gain, muted ? 0 : 1),
@@ -77,7 +95,7 @@ class AudioEngine {
     this.phones.delete(slot);
     if (stream && stream.getAudioTracks().length > 0) {
       const input = this.context.createMediaStreamSource(stream);
-      input.connect(this.strips.phone.gain);
+      input.connect(this.strips.phone.delay);
       this.phones.set(slot, input);
     }
     useRuntimeStore.getState().setChannelStatus('phone', { state: this.phones.size > 0 ? 'ready' : 'off' });
@@ -102,8 +120,11 @@ class AudioEngine {
     parameter.setTargetAtTime(value, this.context.currentTime, RAMP_SECONDS);
   }
 
-  private applyLevel(id: ChannelId, { volumeDb, muted }: AudioChannel): void {
-    this.ramp(this.strips[id].gain.gain, muted ? 0 : dbToGain(volumeDb));
+  private applyChannel(id: ChannelId, { volumeDb, muted, delayMs, monitor }: AudioChannel): void {
+    const strip = this.strips[id];
+    this.ramp(strip.gain.gain, muted ? 0 : dbToGain(volumeDb));
+    this.ramp(strip.delay.delayTime, Math.min(MAX_DELAY_SECONDS, Math.max(0, (delayMs || 0) / 1000)));
+    this.ramp(strip.monitor.gain, monitor ? 1 : 0);
   }
 
   private connect(id: 'desktop' | 'mic', stream: MediaStream | null): void {
@@ -112,7 +133,7 @@ class AudioEngine {
     strip.stream?.getTracks().forEach((track) => track.stop());
     strip.stream = stream;
     strip.input = stream ? this.context.createMediaStreamSource(stream) : null;
-    strip.input?.connect(strip.gain);
+    strip.input?.connect(strip.delay);
   }
 
   private async open(id: 'desktop' | 'mic', device: string): Promise<void> {
@@ -143,13 +164,14 @@ class AudioEngine {
     if (!(await window.streamlink.requestAccess('microphone'))) {
       throw new Error('Microphone access is off. Allow it in the system’s privacy settings.');
     }
+    const { noiseSuppression, echoCancellation, autoGainControl } = useStudioStore.getState().settings.audio;
     return navigator.mediaDevices.getUserMedia({
       audio: {
         deviceId: device === 'default' ? undefined : { exact: device },
         sampleRate: { ideal: SAMPLE_RATE },
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: false,
+        echoCancellation,
+        noiseSuppression,
+        autoGainControl,
       },
     });
   }

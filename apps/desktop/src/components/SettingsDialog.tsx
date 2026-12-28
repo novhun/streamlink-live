@@ -1,13 +1,16 @@
-import { Eye, EyeOff, FolderOpen } from 'lucide-react';
-import { useState } from 'react';
+import { Eye, EyeOff, FolderOpen, RotateCcw, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useMediaDevices } from '../hooks/useMediaDevices';
 import { audioEngine } from '../lib/audioEngine';
+import { clamp } from '../lib/geometry';
+import { eventToCombo, HOTKEY_GROUPS } from '../lib/hotkeys';
 import { STREAM_SERVERS } from '../store/defaults';
 import { useRuntimeStore } from '../store/useRuntimeStore';
 import { type SettingsTab, useStudioStore } from '../store/useStudioStore';
-import type { StreamService } from '../types';
+import type { AudioBitrate, ChannelId, HotkeyAction, StreamService } from '../types';
+import { shortcutText } from './Menu';
 import { EncoderField, FormatFields, useOutputsBusy, VideoBitrateField } from './SettingsFields';
-import { Button, cx, Field, IconButton, Modal } from './ui';
+import { Button, cx, Field, IconButton, Modal, Switch } from './ui';
 
 const TABS: [SettingsTab, string][] = [
   ['stream', 'Stream'],
@@ -15,7 +18,15 @@ const TABS: [SettingsTab, string][] = [
   ['recording', 'Recording'],
   ['audio', 'Audio'],
   ['camera', 'Wi-Fi Camera'],
+  ['hotkeys', 'Hotkeys'],
 ];
+
+const AUDIO_BITRATES: AudioBitrate[] = [96, 128, 160, 192, 256, 320];
+const CHANNEL_LABELS: Record<ChannelId, string> = {
+  desktop: 'Desktop Audio',
+  mic: 'Microphone',
+  phone: 'Wi-Fi Camera Audio',
+};
 
 const SERVICES: Record<StreamService, { name: string; hint: string }> = {
   youtube: { name: 'YouTube Live', hint: 'Copy the stream key from YouTube Studio, Go live.' },
@@ -125,8 +136,11 @@ function RecordingSettings() {
 function AudioSettings() {
   const inputs = useMediaDevices('audioinput');
   const audio = useStudioStore((state) => state.audio);
+  const audioSettings = useStudioStore((state) => state.settings.audio);
   const setChannel = useStudioStore((state) => state.setChannel);
+  const update = useStudioStore((state) => state.updateSettings);
   const channels = useRuntimeStore((state) => state.channels);
+  const busy = useOutputsBusy();
   return (
     <>
       {(['desktop', 'mic'] as const).map((id) => {
@@ -162,8 +176,138 @@ function AudioSettings() {
           </div>
         );
       })}
-      <p className="text-xs text-muted">All sound is mixed at 48 kHz.</p>
+
+      <Field label="Audio bitrate" hint="Used for streaming and recording. All sound is mixed at 48 kHz.">
+        {(id) => (
+          <select id={id} className="field" disabled={busy} value={audioSettings.bitrate} onChange={(event) => update('audio', { bitrate: Number(event.target.value) as AudioBitrate })}>
+            {AUDIO_BITRATES.map((kbps) => (
+              <option key={kbps} value={kbps}>
+                {kbps} kbps{kbps === 160 ? ' (Recommended)' : ''}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+
+      <div className="grid gap-2.5 border-t border-line pt-3">
+        <div className="text-xs font-medium text-muted">Microphone processing</div>
+        <div className="grid grid-cols-3 gap-2">
+          <Switch compact label="Noise suppression" checked={audioSettings.noiseSuppression} onChange={(noiseSuppression) => update('audio', { noiseSuppression })} />
+          <Switch compact label="Echo cancel" checked={audioSettings.echoCancellation} onChange={(echoCancellation) => update('audio', { echoCancellation })} />
+          <Switch compact label="Auto gain" checked={audioSettings.autoGainControl} onChange={(autoGainControl) => update('audio', { autoGainControl })} />
+        </div>
+      </div>
+
+      <div className="grid gap-2.5 border-t border-line pt-3">
+        <div className="text-xs font-medium text-muted">Sync delay &amp; monitoring</div>
+        <div className="grid gap-2">
+          {(['desktop', 'mic', 'phone'] as const).map((id) => (
+            <div key={id} className="grid grid-cols-[1fr_auto_auto] items-center gap-3 rounded-md border border-line bg-well px-2.5 py-1.5">
+              <span className="truncate text-xs font-medium">{CHANNEL_LABELS[id]}</span>
+              <label className="flex items-center gap-1.5 text-xs text-muted">
+                <span>Delay</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={1000}
+                  step={10}
+                  className="field h-7 w-20 text-right tabular-nums"
+                  value={audio[id].delayMs}
+                  onChange={(event) => {
+                    const value = event.target.valueAsNumber;
+                    if (Number.isFinite(value)) setChannel(id, { delayMs: clamp(Math.round(value), 0, 1000) });
+                  }}
+                />
+                <span>ms</span>
+              </label>
+              <Switch compact label="Monitor" checked={audio[id].monitor} onChange={(monitor) => setChannel(id, { monitor })} />
+            </div>
+          ))}
+        </div>
+      </div>
     </>
+  );
+}
+
+function HotkeysSettings() {
+  const hotkeys = useStudioStore((state) => state.settings.hotkeys);
+  const setHotkey = useStudioStore((state) => state.setHotkey);
+  const resetHotkeys = useStudioStore((state) => state.resetHotkeys);
+  const [recording, setRecording] = useState<HotkeyAction | null>(null);
+
+  useEffect(() => {
+    if (!recording) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === 'Escape') {
+        setRecording(null);
+        return;
+      }
+      const combo = eventToCombo(event);
+      if (!combo) return;
+      setHotkey(recording, combo);
+      setRecording(null);
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [recording, setHotkey]);
+
+  const counts = new Map<string, number>();
+  for (const combo of Object.values(hotkeys)) {
+    if (!combo) continue;
+    const key = combo.toLowerCase();
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+
+  return (
+    <div className="grid gap-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted">Click a shortcut and press any key combination. Press Esc to cancel.</p>
+        <Button onClick={resetHotkeys}>
+          <RotateCcw size={13} /> Reset defaults
+        </Button>
+      </div>
+      {HOTKEY_GROUPS.map((group) => (
+        <section key={group.title} className="grid gap-1.5">
+          <h3 className="text-xs font-semibold text-muted">{group.title}</h3>
+          <div className="grid gap-1">
+            {group.items.map(({ action, label }) => {
+              const combo = hotkeys[action];
+              const active = recording === action;
+              const duplicate = Boolean(combo && (counts.get(combo.toLowerCase()) ?? 0) > 1);
+              return (
+                <div key={action} className="flex items-center justify-between gap-2 rounded-md border border-line bg-well px-2.5 py-1.5">
+                  <span className="truncate text-xs">{label}</span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      className={cx(
+                        'h-7 min-w-28 rounded border px-2.5 text-center font-mono text-xs',
+                        active
+                          ? 'border-accent bg-accent/25 text-white'
+                          : duplicate
+                            ? 'border-warn/70 bg-warn/15 text-amber-200'
+                            : combo
+                              ? 'border-line bg-panel text-ink hover:border-edge'
+                              : 'border-line bg-panel text-muted hover:border-edge',
+                      )}
+                      title={duplicate ? 'This shortcut is assigned to more than one action' : 'Click to record shortcut'}
+                      onClick={() => setRecording(active ? null : action)}
+                    >
+                      {active ? 'Press keys…' : combo ? shortcutText(combo) : 'Not set'}
+                    </button>
+                    <IconButton label={`Clear ${label} shortcut`} disabled={!combo} className="size-7" onClick={() => setHotkey(action, '')}>
+                      <X size={13} />
+                    </IconButton>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -199,6 +343,7 @@ const CONTENT: Record<SettingsTab, () => React.JSX.Element> = {
   recording: RecordingSettings,
   audio: AudioSettings,
   camera: CameraSettings,
+  hotkeys: HotkeysSettings,
 };
 
 export function SettingsDialog({ initialTab = 'stream', onClose }: { initialTab?: SettingsTab; onClose: () => void }) {
@@ -224,8 +369,10 @@ export function SettingsDialog({ initialTab = 'stream', onClose }: { initialTab?
             </button>
           ))}
         </nav>
-        <div className="grid min-w-0 flex-1 content-start gap-4">
-          {busy && tab !== 'audio' && <p className="text-amber-300">Stop the stream and recording to change output settings.</p>}
+        <div className="grid max-h-[60vh] min-w-0 flex-1 content-start gap-4 overflow-y-auto pr-1">
+          {busy && tab !== 'audio' && tab !== 'hotkeys' && tab !== 'camera' && (
+            <p className="text-amber-300">Stop the stream and recording to change output settings.</p>
+          )}
           <Content />
         </div>
       </div>

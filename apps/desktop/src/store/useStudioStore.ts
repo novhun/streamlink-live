@@ -2,10 +2,12 @@ import { create } from 'zustand';
 import { subscribeWithSelector } from 'zustand/middleware';
 import { DEFAULT_EFFECTS } from '../lib/effects';
 import { canvasSizeFor, fitToCanvas, freeSpot, NO_CROP, remapBoxForCanvas, toggleResolutionOrientation } from '../lib/geometry';
+import { DEFAULT_HOTKEYS } from '../lib/hotkeys';
 import { layoutText } from '../lib/text';
 import {
   type AudioChannel,
   type ChannelId,
+  type HotkeyAction,
   isCamera,
   MAX_PHONES,
   type Scene,
@@ -28,7 +30,7 @@ export type Dialog =
   | { kind: 'effects'; sourceId: string }
   | { kind: 'certificate' }
   | { kind: 'help' };
-export type SettingsTab = 'stream' | 'video' | 'recording' | 'audio' | 'camera';
+export type SettingsTab = 'stream' | 'video' | 'recording' | 'audio' | 'camera' | 'hotkeys';
 
 interface RunningTransition {
   fromSceneId: string;
@@ -91,6 +93,8 @@ export interface StudioState extends StudioConfig {
   toggleSafeAreas(): void;
   toggleMultiview(): void;
   toggleOrientation(): void;
+  setHotkey(action: HotkeyAction, combo: string): void;
+  resetHotkeys(): void;
   updateSettings<K extends keyof StudioSettings>(section: K, patch: Partial<StudioSettings[K]>): void;
   openDialog(dialog: Dialog | null): void;
 }
@@ -353,6 +357,14 @@ export const useStudioStore = create<StudioState>()(
         const next = toggleResolutionOrientation(get().settings.video.resolution);
         get().updateSettings('video', { resolution: next });
       },
+      setHotkey: (action, combo) =>
+        set((state) => ({
+          settings: { ...state.settings, hotkeys: { ...state.settings.hotkeys, [action]: combo } },
+        })),
+      resetHotkeys: () =>
+        set((state) => ({
+          settings: { ...state.settings, hotkeys: { ...DEFAULT_HOTKEYS } },
+        })),
       updateSettings: (section, patch) =>
         set((state) => {
           const nextSettings = { ...state.settings, [section]: { ...state.settings[section], ...patch } };
