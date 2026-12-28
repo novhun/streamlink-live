@@ -1,0 +1,9 @@
+[
+  {
+    "version": "1.0.0",
+    "tag": "v1.0.0",
+    "date": "2026-12-28",
+    "source": "git",
+    "notes": "### What's New\n- Desktop live streaming and screen recording studio with zero-install Wi-Fi phone cameras (up to 4 phones)\n- ONVIF network camera discovery and RTSP/HLS/MJPEG/RTMP/SRT camera support\n- 16:9 Landscape & 9:16 Portrait live canvas support\n- Real-time source effects (presets, color grading, blur, vignette, border, shadow, CC Light Sweep)\n- Audio mixer with bitrate control, microphone DSP, sync delay, and local monitoring\n- Customizable hotkeys, right-click context menus, draggable/resizable modals\n- Native OS menu bar, Studio Toolbar, and pop-out Multiview window with Preview & Program monitors"
+  }
+]

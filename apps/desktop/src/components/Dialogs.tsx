@@ -5,6 +5,7 @@ import { CertificateDialog, HelpDialog } from './InfoDialogs';
 import { SettingsDialog } from './SettingsDialog';
 import { SourceDialog } from './SourceDialog';
 import { TransformDialog } from './TransformDialog';
+import { UpdatesDialog } from './UpdatesDialog';
 
 export function Dialogs() {
   const dialog = useStudioStore((state) => state.dialog);
@@ -31,6 +32,8 @@ export function Dialogs() {
       return source ? <EffectsDialog source={source} onClose={close} /> : null;
     case 'certificate':
       return <CertificateDialog onClose={close} />;
+    case 'updates':
+      return <UpdatesDialog onClose={close} />;
     case 'help':
       return <HelpDialog onClose={close} />;
     case undefined:

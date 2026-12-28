@@ -102,6 +102,7 @@ export function buildNativeMenu(
             label: app.name,
             submenu: [
               { role: 'about' as const },
+              item('Check for Updates…', { type: 'check-updates' }, { macIconName: 'NSRefreshTemplate' }),
               { type: 'separator' as const },
               item('Settings…', { type: 'settings' }, { accelerator: 'CmdOrCtrl+,', macIconName: 'NSPreferencesGeneral' }),
               item('Audio Settings…', { type: 'settings', tab: 'audio' }, { macIconName: 'NSActionTemplate' }),
@@ -258,6 +259,8 @@ export function buildNativeMenu(
     {
       label: 'Help',
       submenu: [
+        item('Check for Updates…', { type: 'check-updates' }, { macIconName: 'NSRefreshTemplate' }),
+        { type: 'separator' },
         item('Shortcuts and Version', { type: 'help' }, { macIconName: 'NSInfo' }),
         item('Customize Hotkeys…', { type: 'settings', tab: 'hotkeys' }, { macIconName: 'NSPreferencesGeneral' }),
       ],

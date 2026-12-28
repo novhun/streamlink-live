@@ -30,6 +30,8 @@ const bridge: DesktopBridge = {
     listen('prepare-quit', () => {
       void callback().finally(() => ipcRenderer.send('ready-to-quit'));
     }),
+  checkUpdates: () => ipcRenderer.invoke('check-updates'),
+  openExternal: (url) => ipcRenderer.invoke('open-external', url),
   toggleFullScreen: () => ipcRenderer.send('toggle-full-screen'),
   quit: () => ipcRenderer.send('quit'),
 };

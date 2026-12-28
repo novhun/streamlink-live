@@ -58,6 +58,7 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       footer={
         <>
+          <Button onClick={() => openDialog({ kind: 'updates' })}>Check for updates…</Button>
           <Button onClick={() => openDialog({ kind: 'settings', tab: 'hotkeys' })}>Customize hotkeys…</Button>
           <Button tone="primary" onClick={onClose}>
             Done

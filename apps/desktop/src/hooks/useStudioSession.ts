@@ -50,6 +50,20 @@ async function startStudio(): Promise<void> {
     await stopAllOutputs();
     await save();
   });
+  // Silently check GitHub Releases shortly after startup.
+  window.setTimeout(() => {
+    void useRuntimeStore
+      .getState()
+      .checkUpdates()
+      .then((result) => {
+        if (result.updateAvailable && result.latestVersion) {
+          useRuntimeStore.getState().notify('info', `StreamLink Live v${result.latestVersion} is available.`, {
+            label: 'Update',
+            run: () => useStudioStore.getState().openDialog({ kind: 'updates' }),
+          });
+        }
+      });
+  }, 3000);
 }
 
 /** Starts the engine once, and follows a backend that restarts. */

@@ -54,6 +54,32 @@ export interface NativeMenuState {
   phones: { slot: number; name: string }[];
 }
 
+export interface ReleaseAsset {
+  name: string;
+  url: string;
+  size: number;
+}
+
+export interface ReleaseEntry {
+  version: string;
+  tag: string;
+  name: string;
+  date: string;
+  notes: string;
+  htmlUrl: string;
+  assets: ReleaseAsset[];
+  recommendedAsset: ReleaseAsset | null;
+}
+
+export interface UpdateCheckResult {
+  currentVersion: string;
+  latestVersion: string | null;
+  updateAvailable: boolean;
+  repoUrl: string;
+  releases: ReleaseEntry[];
+  error: string | null;
+}
+
 export type MenuCommand =
   | { type: 'settings'; tab?: 'stream' | 'video' | 'recording' | 'audio' | 'camera' | 'hotkeys' }
   | { type: 'open-recordings' }
@@ -87,6 +113,7 @@ export type MenuCommand =
   | { type: 'wifi-new-code' }
   | { type: 'wifi-certificate' }
   | { type: 'wifi-disconnect'; slot: number }
+  | { type: 'check-updates' }
   | { type: 'help' };
 
 export interface DesktopBridge {
@@ -110,6 +137,8 @@ export interface DesktopBridge {
   syncMenu(state: NativeMenuState): void;
   onMenuCommand(callback: (command: MenuCommand) => void): () => void;
   onPrepareQuit(callback: () => Promise<void>): () => void;
+  checkUpdates(): Promise<UpdateCheckResult>;
+  openExternal(url: string): Promise<void>;
   toggleFullScreen(): void;
   quit(): void;
 }

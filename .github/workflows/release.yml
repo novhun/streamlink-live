@@ -1,0 +1,225 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check-version:
+    name: Check Release Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      tag: ${{ steps.check.outputs.tag }}
+      should_release: ${{ steps.check.outputs.should_release }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check version against existing GitHub Releases
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          DESKTOP_VERSION="$(node -p "require('./apps/desktop/package.json').version")"
+          TAG="v${VERSION}"
+
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+          if [[ "$VERSION" != "$DESKTOP_VERSION" ]]; then
+            echo "::error::Version mismatch: package.json (${VERSION}) != apps/desktop/package.json (${DESKTOP_VERSION}). Run ./release.sh to sync versions."
+            exit 1
+          fi
+
+          # Check the list of all existing GitHub Releases for this repository
+          EXISTING_RELEASES="$(gh release list --limit 1000 --json tagName -q '.[].tagName' || true)"
+          echo "Existing releases:"
+          echo "${EXISTING_RELEASES:-<none>}"
+
+          if echo "$EXISTING_RELEASES" | grep -Fxq "$TAG"; then
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Release Skipped"
+              echo "Version **\`${TAG}\`** already exists in GitHub Releases."
+              echo ""
+              echo "To publish a new version, run \`./release.sh patch\` (or \`minor\` / \`major\`)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "Version ${TAG} already exists in releases — skipping build and release."
+          else
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "### New Release Detected"
+              echo "Version **\`${TAG}\`** is not yet published. Starting macOS & Windows builds."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "Version ${TAG} is new — proceeding to build and release."
+          fi
+
+  build:
+    name: Build (${{ matrix.label }})
+    needs: check-version
+    if: needs.check-version.outputs.should_release == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS (Apple Silicon)
+            os: macos-14
+            artifact: macos-installer
+          - label: Windows (x64)
+            os: windows-latest
+            artifact: windows-installer
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies and Python backend environment
+        run: npm run setup
+
+      - name: Typecheck and run desktop tests
+        run: |
+          npm run typecheck
+          npm run test -w @streamlink/desktop
+
+      - name: Build packaged installer
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.CSC_LINK != '' && 'true' || 'false' }}
+        run: npm run dist
+
+      - name: Upload installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.blockmap
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: [check-version, build]
+    if: needs.check-version.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download built installers
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        working-directory: release-assets
+        run: |
+          sha256sum *.dmg *.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Generate release notes
+        env:
+          TAG: ${{ needs.check-version.outputs.tag }}
+          VERSION: ${{ needs.check-version.outputs.version }}
+        run: |
+          # Prefer pre-generated notes from release.sh (AI or git) if present in releases.json
+          BUNDLED_NOTES="$(node -e "
+            const fs = require('node:fs');
+            const p = 'apps/desktop/src/assets/releases.json';
+            if (fs.existsSync(p)) {
+              const list = JSON.parse(fs.readFileSync(p, 'utf8'));
+              const hit = list.find((r) => r.tag === process.env.TAG || r.version === process.env.VERSION);
+              if (hit && hit.notes) process.stdout.write(hit.notes.trim());
+            }
+          " || true)"
+
+          PREV_TAG="$(git tag --sort=-v:refname | grep -v "^${TAG}$" | head -n 1 || true)"
+          if [[ -n "$PREV_TAG" ]]; then
+            RANGE="${PREV_TAG}..HEAD"
+          else
+            RANGE="HEAD"
+          fi
+
+          {
+            echo "## StreamLink Live ${TAG}"
+            echo ""
+            if [[ -n "$BUNDLED_NOTES" ]]; then
+              echo "$BUNDLED_NOTES"
+              echo ""
+            else
+              FEATS="$(git log "$RANGE" --no-merges --grep='^feat' --pretty=format:'- %s (%h)' || true)"
+              FIXES="$(git log "$RANGE" --no-merges --grep='^fix' --pretty=format:'- %s (%h)' || true)"
+              OTHERS="$(git log "$RANGE" --no-merges --invert-grep --grep='^feat\|^fix\|^chore(release)' --pretty=format:'- %s (%h)' || true)"
+              if [[ -n "$FEATS" ]]; then
+                echo "### What's New"
+                echo "$FEATS"
+                echo ""
+              fi
+              if [[ -n "$FIXES" ]]; then
+                echo "### Fixes"
+                echo "$FIXES"
+                echo ""
+              fi
+              if [[ -n "$OTHERS" ]]; then
+                echo "### Other Changes"
+                echo "$OTHERS"
+                echo ""
+              fi
+              if [[ -z "$FEATS" && -z "$FIXES" && -z "$OTHERS" ]]; then
+                echo "Release ${TAG} of StreamLink Live."
+                echo ""
+              fi
+            fi
+            echo "### Downloads"
+            echo "- **macOS (Apple Silicon):** \`.dmg\` installer"
+            echo "- **Windows (x64):** \`.exe\` installer"
+            echo ""
+            echo "### SHA-256 Checksums"
+            echo '```'
+            cat release-assets/SHA256SUMS.txt
+            echo '```'
+            if [[ -n "$PREV_TAG" ]]; then
+              echo ""
+              echo "**Full Changelog:** https://github.com/${GITHUB_REPOSITORY}/compare/${PREV_TAG}...${TAG}"
+            fi
+          } > RELEASE_NOTES.md
+
+          cat RELEASE_NOTES.md
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check-version.outputs.tag }}
+        run: |
+          gh release create "${TAG}" \
+            release-assets/* \
+            --title "StreamLink Live ${TAG}" \
+            --notes-file RELEASE_NOTES.md

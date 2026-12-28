@@ -252,6 +252,8 @@ function useMenus(): Record<string, MenuEntry[]> {
         : []),
     ],
     Help: [
+      { label: 'Check for updates…', icon: <RefreshCw size={14} />, run: () => studio.openDialog({ kind: 'updates' }) },
+      'separator',
       { label: 'Shortcuts and version', icon: <HelpCircle size={14} />, run: () => studio.openDialog({ kind: 'help' }) },
       { label: 'Customize hotkeys…', icon: <Keyboard size={14} />, run: () => studio.openDialog({ kind: 'settings', tab: 'hotkeys' }) },
     ],

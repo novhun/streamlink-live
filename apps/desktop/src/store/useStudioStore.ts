@@ -29,6 +29,7 @@ export type Dialog =
   | { kind: 'transform'; sourceId: string }
   | { kind: 'effects'; sourceId: string }
   | { kind: 'certificate' }
+  | { kind: 'updates' }
   | { kind: 'help' };
 export type SettingsTab = 'stream' | 'video' | 'recording' | 'audio' | 'camera' | 'hotkeys';
 

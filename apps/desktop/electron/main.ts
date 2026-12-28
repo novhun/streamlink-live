@@ -4,8 +4,95 @@ import { join, normalize, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BrowserSources } from './browserSources';
 import { buildNativeMenu } from './menu';
-import type { CaptureKind, CaptureTarget, MediaAccess, MenuCommand, NativeMenuState, PrivacyPane } from './shared';
+import type { CaptureKind, CaptureTarget, MediaAccess, MenuCommand, NativeMenuState, PrivacyPane, ReleaseAsset, ReleaseEntry, UpdateCheckResult } from './shared';
 import { Sidecar } from './sidecar';
+
+const GITHUB_REPO = 'novhun/streamlink-live';
+const REPO_URL = `https://github.com/${GITHUB_REPO}`;
+
+function compareSemver(a: string, b: string): number {
+  const pa = a.replace(/^v/i, '').split('.').map((n) => Number.parseInt(n, 10) || 0);
+  const pb = b.replace(/^v/i, '').split('.').map((n) => Number.parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i += 1) {
+    if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) - (pb[i] ?? 0);
+  }
+  return 0;
+}
+
+function pickRecommendedAsset(assets: ReleaseAsset[]): ReleaseAsset | null {
+  if (process.platform === 'darwin') return assets.find((a) => a.name.toLowerCase().endsWith('.dmg')) ?? null;
+  if (process.platform === 'win32') return assets.find((a) => a.name.toLowerCase().endsWith('.exe')) ?? null;
+  return assets[0] ?? null;
+}
+
+async function checkGitHubUpdates(): Promise<UpdateCheckResult> {
+  const currentVersion = app.getVersion();
+  try {
+    const response = await net.fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=30`, {
+      headers: {
+        Accept: 'application/vnd.github+json',
+        'User-Agent': `StreamLink-Live/${currentVersion}`,
+      },
+    });
+    if (!response.ok) {
+      return {
+        currentVersion,
+        latestVersion: null,
+        updateAvailable: false,
+        repoUrl: REPO_URL,
+        releases: [],
+        error: response.status === 404 ? 'No GitHub releases published yet.' : `GitHub API returned ${response.status}.`,
+      };
+    }
+    const raw = (await response.json()) as Array<{
+      tag_name?: string;
+      name?: string;
+      published_at?: string;
+      body?: string;
+      html_url?: string;
+      draft?: boolean;
+      assets?: Array<{ name?: string; browser_download_url?: string; size?: number }>;
+    }>;
+    const releases: ReleaseEntry[] = raw
+      .filter((item) => !item.draft && item.tag_name)
+      .map((item) => {
+        const tag = item.tag_name!;
+        const version = tag.replace(/^v/i, '');
+        const assets: ReleaseAsset[] = (item.assets ?? [])
+          .filter((a) => a.name && a.browser_download_url && !a.name.endsWith('.blockmap'))
+          .map((a) => ({ name: a.name!, url: a.browser_download_url!, size: a.size ?? 0 }));
+        return {
+          version,
+          tag,
+          name: item.name || `StreamLink Live ${tag}`,
+          date: (item.published_at ?? '').slice(0, 10),
+          notes: item.body ?? '',
+          htmlUrl: item.html_url ?? `${REPO_URL}/releases/tag/${tag}`,
+          assets,
+          recommendedAsset: pickRecommendedAsset(assets),
+        };
+      });
+    const latest = releases[0] ?? null;
+    const updateAvailable = Boolean(latest && compareSemver(latest.version, currentVersion) > 0);
+    return {
+      currentVersion,
+      latestVersion: latest?.version ?? null,
+      updateAvailable,
+      repoUrl: REPO_URL,
+      releases,
+      error: null,
+    };
+  } catch (error) {
+    return {
+      currentVersion,
+      latestVersion: null,
+      updateAvailable: false,
+      repoUrl: REPO_URL,
+      releases: [],
+      error: (error as Error).message || 'Could not reach GitHub.',
+    };
+  }
+}
 
 const APP_ORIGIN = 'app://streamlink';
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -217,6 +304,10 @@ function registerIpc(): void {
     browserSources.open(id, url, width, height),
   );
   handle('browser-close', (id: string) => browserSources.close(id));
+  handle('check-updates', () => checkGitHubUpdates());
+  handle('open-external', async (url: string) => {
+    if (url.startsWith('https://')) await shell.openExternal(url);
+  });
 
   ipcMain.on('set-live', (_event, value: boolean) => (live = value));
   ipcMain.on('sync-menu', (_event, state: NativeMenuState) => setNativeMenu(state));

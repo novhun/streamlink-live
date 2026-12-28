@@ -152,6 +152,9 @@ function handleCommand(command: MenuCommand): void {
     case 'wifi-disconnect':
       disconnectPhone(command.slot);
       break;
+    case 'check-updates':
+      studio.openDialog({ kind: 'updates' });
+      break;
     case 'help':
       studio.openDialog({ kind: 'help' });
       break;

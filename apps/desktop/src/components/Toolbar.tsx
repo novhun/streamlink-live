@@ -1,5 +1,6 @@
 import {
   AppWindow,
+  ArrowUpCircle,
   Camera,
   Cctv,
   ChevronDown,
@@ -40,6 +41,7 @@ function Divider() {
 export function Toolbar() {
   const studio = useStudioStore();
   const outputs = useRuntimeStore((state) => state.outputs);
+  const updates = useRuntimeStore((state) => state.updates);
   const multiviewWindow = useRuntimeStore((state) => state.multiviewWindow);
   const setMultiviewWindow = useRuntimeStore((state) => state.setMultiviewWindow);
   const source = selectedSource(studio);
@@ -185,7 +187,22 @@ export function Toolbar() {
 
       <span className="flex-1" />
 
-      {/* Quick settings */}
+      {/* Quick settings & updates */}
+      {updates?.updateAvailable && updates.latestVersion ? (
+        <button
+          type="button"
+          title={`Update available: v${updates.latestVersion}`}
+          className="inline-flex h-7 items-center gap-1.5 rounded-md border border-accent bg-accent/20 px-2.5 text-xs font-medium whitespace-nowrap text-sky-200 hover:bg-accent/30"
+          onClick={() => studio.openDialog({ kind: 'updates' })}
+        >
+          <ArrowUpCircle size={14} />
+          <span>Update v{updates.latestVersion}</span>
+        </button>
+      ) : (
+        <IconButton label="Check for updates & release history" onClick={() => studio.openDialog({ kind: 'updates' })}>
+          <ArrowUpCircle size={15} />
+        </IconButton>
+      )}
       <IconButton label="Audio settings" onClick={() => studio.openDialog({ kind: 'settings', tab: 'audio' })}>
         <Sliders size={15} />
       </IconButton>

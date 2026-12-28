@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { UpdateCheckResult } from '../../electron/shared';
 import type { BackendInfo, ChannelId, OutputKind, OutputSnapshot } from '../types';
 
 /** Live state that is never saved. */
@@ -50,7 +51,10 @@ interface RuntimeState {
   channels: Record<ChannelId, ChannelStatus>;
   toasts: Toast[];
   multiviewWindow: boolean;
+  updates: UpdateCheckResult | null;
+  checkingUpdates: boolean;
   setMultiviewWindow(open: boolean): void;
+  checkUpdates(): Promise<UpdateCheckResult>;
   setOutput(kind: OutputKind, patch: Partial<OutputView>): void;
   /** Null removes the phone. */
   setPhone(slot: number, patch: Partial<PhoneState> | null): void;
@@ -82,7 +86,28 @@ export const useRuntimeStore = create<RuntimeState>()((set, get) => ({
   channels: { desktop: { state: 'off' }, mic: { state: 'off' }, phone: { state: 'off' } },
   toasts: [],
   multiviewWindow: false,
+  updates: null,
+  checkingUpdates: false,
   setMultiviewWindow: (open) => set({ multiviewWindow: open }),
+  checkUpdates: async () => {
+    set({ checkingUpdates: true });
+    try {
+      const result = await window.streamlink.checkUpdates();
+      set({ updates: result, checkingUpdates: false });
+      return result;
+    } catch (error) {
+      const fallback: UpdateCheckResult = {
+        currentVersion: '1.0.0',
+        latestVersion: null,
+        updateAvailable: false,
+        repoUrl: 'https://github.com/novhun/streamlink-live',
+        releases: [],
+        error: (error as Error).message || 'Could not check for updates.',
+      };
+      set({ updates: fallback, checkingUpdates: false });
+      return fallback;
+    }
+  },
 
   setOutput: (kind, patch) => set((state) => ({ outputs: { ...state.outputs, [kind]: { ...state.outputs[kind], ...patch } } })),
   setPhone: (slot, patch) =>
