@@ -1,0 +1,11 @@
+node_modules/
+.venv/
+__pycache__/
+.pytest_cache/
+apps/desktop/out/
+apps/desktop/release/
+apps/desktop/resources/bin/
+apps/desktop/resources/backend/
+build/
+*.log
+.DS_Store

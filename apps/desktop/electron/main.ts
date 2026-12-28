@@ -1,0 +1,251 @@
+import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, net, protocol, session, shell, systemPreferences } from 'electron';
+import { existsSync, statSync } from 'node:fs';
+import { join, normalize, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { BrowserSources } from './browserSources';
+import type { CaptureKind, CaptureTarget, MediaAccess, PrivacyPane } from './shared';
+import { Sidecar } from './sidecar';
+
+const APP_ORIGIN = 'app://streamlink';
+const here = fileURLToPath(new URL('.', import.meta.url));
+const rendererDir = join(here, '..', 'renderer');
+const devUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'];
+const isMac = process.platform === 'darwin';
+
+const CONTENT_POLICY = [
+  "default-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' blob: mediastream:",
+  "worker-src 'self' blob:",
+  'connect-src http://127.0.0.1:* ws://127.0.0.1:*',
+  "object-src 'none'",
+  "frame-src 'none'",
+].join('; ');
+
+// The phone and this app are on the same network, so real addresses can be used. Hidden
+// `.local` names fail on networks that block multicast.
+app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns,CalculateNativeWinOcclusion');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
+]);
+
+let studio: BrowserWindow | null = null;
+let live = false;
+let quitState: 'running' | 'preparing' | 'ready' = 'running';
+
+const studioContents = () => (studio && !studio.isDestroyed() ? studio.webContents : null);
+const sidecar = new Sidecar(
+  (endpoint) => studioContents()?.send('backend-restart', endpoint),
+  (message) => dialog.showErrorBox('StreamLink Live', message),
+);
+let browserSources: BrowserSources;
+
+function serveRenderer(): void {
+  protocol.handle('app', async (request) => {
+    const { pathname } = new URL(request.url);
+    const file = normalize(join(rendererDir, decodeURIComponent(pathname === '/' ? '/index.html' : pathname)));
+    if (!file.startsWith(normalize(rendererDir) + sep) || !existsSync(file)) {
+      return new Response('Not found', { status: 404 });
+    }
+    const response = await net.fetch(pathToFileURL(file).href);
+    const headers = new Headers(response.headers);
+    headers.set('Content-Security-Policy', CONTENT_POLICY);
+    return new Response(response.body, { status: response.status, headers });
+  });
+}
+
+function configurePermissions(): void {
+  const allowed = new Set(['media', 'display-capture', 'fullscreen', 'clipboard-sanitized-write', 'speaker-selection']);
+  const trusted = (url: string) => url.startsWith(APP_ORIGIN) || (devUrl !== undefined && url.startsWith(new URL(devUrl).origin));
+  const studioSession = session.defaultSession;
+  studioSession.setPermissionRequestHandler((contents, permission, callback) => {
+    callback(allowed.has(permission) && trusted(contents.getURL()));
+  });
+  studioSession.setPermissionCheckHandler((_contents, permission, origin) => allowed.has(permission) && trusted(origin));
+  // Only the loopback audio path uses getDisplayMedia. Screens and windows are opened by id.
+  studioSession.setDisplayMediaRequestHandler((_request, callback) => {
+    desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }).then(
+      ([screen]) => (screen ? callback({ video: screen, audio: 'loopback' }) : callback({})),
+      () => callback({}),
+    );
+  });
+}
+
+function createWindow(): void {
+  studio = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 1180,
+    minHeight: 720,
+    backgroundColor: '#0f131a',
+    show: false,
+    title: 'StreamLink Live',
+    titleBarStyle: 'hidden',
+    ...(isMac
+      ? { trafficLightPosition: { x: 14, y: 12 } }
+      : { titleBarOverlay: { color: '#0f131a', symbolColor: '#cbd5e1', height: 36 } }),
+    webPreferences: {
+      preload: join(here, '..', 'preload', 'preload.cjs'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      // The programme keeps rendering while the window is hidden or minimized.
+      backgroundThrottling: false,
+    },
+  });
+  studio.once('ready-to-show', () => studio?.show());
+  studio.on('close', (event) => {
+    if (quitState === 'ready') return;
+    event.preventDefault();
+    void requestQuit();
+  });
+  studio.on('closed', () => (studio = null));
+  studio.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  studio.webContents.on('will-navigate', (event) => event.preventDefault());
+  void studio.loadURL(devUrl ?? `${APP_ORIGIN}/index.html`);
+}
+
+/** Confirms if something is live, saves, finishes recordings, then quits. */
+async function requestQuit(): Promise<void> {
+  if (quitState !== 'running') return;
+  quitState = 'preparing';
+  if (live && studio) {
+    const { response } = await dialog.showMessageBox(studio, {
+      type: 'warning',
+      message: 'You are live or recording.',
+      detail: 'If you quit, the stream ends and the recording is saved.',
+      buttons: ['Stop and quit', 'Keep going'],
+      defaultId: 1,
+      cancelId: 1,
+    });
+    if (response === 1) {
+      quitState = 'running';
+      return;
+    }
+  }
+  const contents = studioContents();
+  if (contents) {
+    const done = new Promise<void>((resolve) => ipcMain.once('ready-to-quit', () => resolve()));
+    contents.send('prepare-quit');
+    await Promise.race([done, new Promise((resolve) => setTimeout(resolve, 40_000))]);
+  }
+  browserSources.closeAll();
+  await sidecar.stop();
+  quitState = 'ready';
+  app.quit();
+}
+
+function registerIpc(): void {
+  const handle = <Args extends unknown[], Result>(channel: string, handler: (...args: Args) => Result) => {
+    ipcMain.handle(channel, (event, ...args) => {
+      if (event.sender !== studioContents()) throw new Error('Not allowed');
+      return handler(...(args as Args));
+    });
+  };
+
+  handle('backend', () => sidecar.start());
+  handle('capture-targets', async (kind: CaptureKind, withThumbnails: boolean): Promise<CaptureTarget[]> => {
+    const thumbnailSize = withThumbnails ? { width: 320, height: 180 } : { width: 0, height: 0 };
+    const targets = await desktopCapturer.getSources({ types: [kind], thumbnailSize });
+    const own = studio?.getMediaSourceId();
+    return targets
+      .filter((target) => target.id !== own)
+      .map((target) => ({
+        id: target.id,
+        name: target.name,
+        displayId: target.display_id,
+        thumbnail: withThumbnails && !target.thumbnail.isEmpty() ? target.thumbnail.toDataURL() : '',
+      }));
+  });
+  handle('request-access', (kind: 'camera' | 'microphone') =>
+    isMac ? systemPreferences.askForMediaAccess(kind) : true,
+  );
+  handle('screen-access', (): MediaAccess => (isMac ? systemPreferences.getMediaAccessStatus('screen') : 'granted'));
+  handle('open-privacy', async (pane: PrivacyPane) => {
+    const mac = { camera: 'Privacy_Camera', microphone: 'Privacy_Microphone', screen: 'Privacy_ScreenCapture' }[pane];
+    if (!mac) return;
+    if (isMac) await shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${mac}`);
+    else if (process.platform === 'win32') {
+      await shell.openExternal(pane === 'microphone' ? 'ms-settings:privacy-microphone' : 'ms-settings:privacy-webcam');
+    }
+  });
+  handle('run-loopback', async () => {
+    // getDisplayMedia needs a user gesture, and saved settings restore without one.
+    await studioContents()?.executeJavaScript('window.startLoopback()', true);
+  });
+  handle('choose-folder', async (current: string) => {
+    if (!studio) return null;
+    const result = await dialog.showOpenDialog(studio, {
+      defaultPath: current || undefined,
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    return result.canceled ? null : (result.filePaths[0] ?? null);
+  });
+  handle('open-folder', async (path: string) => {
+    if (existsSync(path) && statSync(path).isDirectory()) await shell.openPath(path);
+  });
+  handle('show-file', (path: string) => {
+    if (existsSync(path)) shell.showItemInFolder(path);
+  });
+  handle('browser-open', (id: string, url: string, width: number, height: number) =>
+    browserSources.open(id, url, width, height),
+  );
+  handle('browser-close', (id: string) => browserSources.close(id));
+
+  ipcMain.on('set-live', (_event, value: boolean) => (live = value));
+  ipcMain.on('toggle-full-screen', () => studio?.setFullScreen(!studio.isFullScreen()));
+  ipcMain.on('quit', () => void requestQuit());
+}
+
+function setNativeMenu(): void {
+  // macOS needs a native menu for the standard shortcuts. The studio draws its own menus.
+  const template: Electron.MenuItemConstructorOptions[] = [
+    { role: 'appMenu' },
+    {
+      label: 'Edit',
+      submenu: [{ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }],
+    },
+    { role: 'windowMenu' },
+  ];
+  if (!app.isPackaged) template.push({ label: 'Developer', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }] });
+  Menu.setApplicationMenu(isMac || !app.isPackaged ? Menu.buildFromTemplate(template) : null);
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (studio?.isMinimized()) studio.restore();
+    studio?.focus();
+  });
+  app.on('before-quit', (event) => {
+    if (quitState === 'ready' || !studio) return;
+    event.preventDefault();
+    void requestQuit();
+  });
+  app.on('window-all-closed', () => app.quit());
+
+  void app.whenReady().then(async () => {
+    browserSources = new BrowserSources(studioContents);
+    serveRenderer();
+    configurePermissions();
+    registerIpc();
+    setNativeMenu();
+    createWindow();
+    try {
+      await sidecar.start();
+    } catch (error) {
+      dialog.showErrorBox('StreamLink Live can’t start', (error as Error).message);
+      quitState = 'ready';
+      app.quit();
+    }
+  });
+}

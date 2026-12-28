@@ -1,0 +1,182 @@
+import { useRuntimeStore } from '../store/useRuntimeStore';
+import { activeScene, useStudioStore } from '../store/useStudioStore';
+import type { AudioChannel, ChannelId } from '../types';
+import { dbToGain, errorText, gainToDb } from './format';
+
+const SAMPLE_RATE = 48_000;
+const RAMP_SECONDS = 0.015;
+
+interface Strip {
+  gain: GainNode;
+  analyser: AnalyserNode;
+  samples: Float32Array<ArrayBuffer>;
+  input: MediaStreamAudioSourceNode | null;
+  stream: MediaStream | null;
+  /** Increases on each change of input, so that a slow device can't replace a newer choice. */
+  request: number;
+}
+
+/** Mixes desktop sound, the microphone and the phone at 48 kHz. */
+class AudioEngine {
+  private readonly context = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: 'interactive' });
+  private readonly master = this.context.createGain();
+  private readonly output = this.context.createMediaStreamDestination();
+  private readonly strips: Record<ChannelId, Strip>;
+  private loopback: { resolve: (stream: MediaStream) => void; reject: (error: unknown) => void } | null = null;
+
+  constructor() {
+    this.output.channelCount = 2;
+    this.master.connect(this.output);
+    this.strips = { desktop: this.createStrip(), mic: this.createStrip(), phone: this.createStrip() };
+  }
+
+  private createStrip(): Strip {
+    const gain = this.context.createGain();
+    const analyser = this.context.createAnalyser();
+    analyser.fftSize = 2048;
+    analyser.smoothingTimeConstant = 0;
+    gain.connect(analyser);
+    gain.connect(this.master);
+    return { gain, analyser, samples: new Float32Array(analyser.fftSize), input: null, stream: null, request: 0 };
+  }
+
+  start(): void {
+    void this.context.resume();
+    window.startLoopback = () => this.captureLoopback();
+    const store = useStudioStore;
+    for (const id of ['desktop', 'mic', 'phone'] as const) {
+      store.subscribe((state) => state.audio[id], (channel) => this.applyLevel(id, channel), { fireImmediately: true });
+    }
+    for (const id of ['desktop', 'mic'] as const) {
+      store.subscribe((state) => state.audio[id].device, (device) => void this.open(id, device), { fireImmediately: true });
+    }
+    store.subscribe(
+      (state) => Boolean(activeScene(state)?.muted),
+      (muted) => this.ramp(this.master.gain, muted ? 0 : 1),
+      { fireImmediately: true },
+    );
+    navigator.mediaDevices.addEventListener('devicechange', () => {
+      for (const id of ['desktop', 'mic'] as const) {
+        const { state } = useRuntimeStore.getState().channels[id];
+        if (state === 'error') void this.reopen(id);
+      }
+    });
+  }
+
+  /** The mixed programme sound. The track lives as long as the app. */
+  get track(): MediaStreamTrack {
+    const [track] = this.output.stream.getAudioTracks();
+    if (!track) throw new Error('The audio mixer has no output track.');
+    return track;
+  }
+
+  setPhoneStream(stream: MediaStream | null): void {
+    const usable = stream && stream.getAudioTracks().length > 0 ? stream : null;
+    this.connect('phone', usable);
+    useRuntimeStore.getState().setChannelStatus('phone', { state: usable ? 'ready' : 'off' });
+  }
+
+  /** The highest sample of the last 43 ms, in dB. */
+  peak(id: ChannelId): number {
+    const { analyser, samples, input } = this.strips[id];
+    if (!input) return -60;
+    analyser.getFloatTimeDomainData(samples);
+    let highest = 0;
+    for (const sample of samples) highest = Math.max(highest, Math.abs(sample));
+    return gainToDb(highest);
+  }
+
+  reopen(id: 'desktop' | 'mic'): Promise<void> {
+    return this.open(id, useStudioStore.getState().audio[id].device);
+  }
+
+  private ramp(parameter: AudioParam, value: number): void {
+    // A short ramp avoids a click.
+    parameter.setTargetAtTime(value, this.context.currentTime, RAMP_SECONDS);
+  }
+
+  private applyLevel(id: ChannelId, { volumeDb, muted }: AudioChannel): void {
+    this.ramp(this.strips[id].gain.gain, muted ? 0 : dbToGain(volumeDb));
+  }
+
+  private connect(id: ChannelId, stream: MediaStream | null): void {
+    const strip = this.strips[id];
+    strip.input?.disconnect();
+    if (id !== 'phone') strip.stream?.getTracks().forEach((track) => track.stop());
+    strip.stream = stream;
+    strip.input = stream ? this.context.createMediaStreamSource(stream) : null;
+    strip.input?.connect(strip.gain);
+  }
+
+  private async open(id: 'desktop' | 'mic', device: string): Promise<void> {
+    const strip = this.strips[id];
+    const request = ++strip.request;
+    const { setChannelStatus } = useRuntimeStore.getState();
+    this.connect(id, null);
+    if (device === 'none') return setChannelStatus(id, { state: 'off' });
+    setChannelStatus(id, { state: 'loading' });
+    try {
+      const stream = device === 'loopback' ? await this.openLoopback() : await this.openInput(device);
+      const [track] = stream.getAudioTracks();
+      if (request !== strip.request) return stream.getTracks().forEach((item) => item.stop());
+      if (!track || track.readyState === 'ended') throw new Error(this.loopbackHelp());
+      this.connect(id, stream);
+      track.addEventListener('ended', () => {
+        if (request !== strip.request) return;
+        this.connect(id, null);
+        setChannelStatus(id, { state: 'error', message: 'The audio device stopped.' });
+      });
+      setChannelStatus(id, { state: 'ready' });
+    } catch (error) {
+      if (request === strip.request) setChannelStatus(id, { state: 'error', message: errorText(error) });
+    }
+  }
+
+  private async openInput(device: string): Promise<MediaStream> {
+    if (!(await window.streamlink.requestAccess('microphone'))) {
+      throw new Error('Microphone access is off. Allow it in the system’s privacy settings.');
+    }
+    return navigator.mediaDevices.getUserMedia({
+      audio: {
+        deviceId: device === 'default' ? undefined : { exact: device },
+        sampleRate: { ideal: SAMPLE_RATE },
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+      },
+    });
+  }
+
+  private loopbackHelp(): string {
+    return window.streamlink.platform === 'darwin'
+      ? 'macOS did not allow system audio. Turn on Screen & System Audio Recording in Privacy settings, then restart the app.'
+      : 'This computer can’t capture its own sound. Choose an input device in Settings, Audio.';
+  }
+
+  private openLoopback(): Promise<MediaStream> {
+    return new Promise((resolve, reject) => {
+      this.loopback = { resolve, reject };
+      window.streamlink.runLoopback().catch(reject);
+    });
+  }
+
+  /** The main process calls this with a user gesture, which getDisplayMedia requires. */
+  private async captureLoopback(): Promise<void> {
+    const pending = this.loopback;
+    this.loopback = null;
+    if (!pending) return;
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      });
+      // The picture is only there because getDisplayMedia needs one.
+      stream.getVideoTracks().forEach((track) => track.stop());
+      pending.resolve(new MediaStream(stream.getAudioTracks()));
+    } catch {
+      pending.reject(new Error(this.loopbackHelp()));
+    }
+  }
+}
+
+export const audioEngine = new AudioEngine();

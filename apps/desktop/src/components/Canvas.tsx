@@ -1,0 +1,255 @@
+import { Maximize, Move, Volume2, VolumeX, Wifi } from 'lucide-react';
+import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import { useElapsed } from '../hooks/useElapsed';
+import { compositor } from '../lib/compositor';
+import { clock } from '../lib/format';
+import { CANVAS_HEIGHT, CANVAS_WIDTH, contains, cropBox, type Handle, handleAt, HANDLES, handlePosition, moveBox, type Point, resizeBox } from '../lib/geometry';
+import { needsSetup } from '../lib/media';
+import { isOutputActive, useRuntimeStore } from '../store/useRuntimeStore';
+import { activeScene, editScene, selectedSource, useStudioStore } from '../store/useStudioStore';
+import type { Source, Transform } from '../types';
+import { Button, cx } from './ui';
+
+const SELECTION = '#ef4444';
+const HANDLE_REACH_PX = 9;
+const SNAP_PX = 8;
+const DRAG_THRESHOLD_PX = 3;
+const CURSORS: Record<Handle, string> = {
+  nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize',
+  n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize',
+};
+
+interface Drag {
+  sourceId: string;
+  handle: Handle | null;
+  origin: Point;
+  transform: Transform;
+  moved: boolean;
+}
+
+function placeholderText(source: Source): string | null {
+  if (needsSetup(source)) return `${source.name}: double-click to set up`;
+  if (source.type === 'wificam' && !useRuntimeStore.getState().phone.stream) return 'Scan the QR code to connect your phone';
+  return null;
+}
+
+/** Editing marks are drawn on the visible canvas only, never on the programme. */
+function drawOverlay(context: CanvasRenderingContext2D, scale: number): void {
+  const state = useStudioStore.getState();
+  const px = 1 / scale;
+  if (state.safeAreas) {
+    context.strokeStyle = 'rgba(255,255,255,0.45)';
+    context.lineWidth = px;
+    for (const inset of [0.035, 0.05]) {
+      context.strokeRect(CANVAS_WIDTH * inset, CANVAS_HEIGHT * inset, CANVAS_WIDTH * (1 - inset * 2), CANVAS_HEIGHT * (1 - inset * 2));
+    }
+  }
+  for (const source of editScene(state)?.sources.toReversed() ?? []) {
+    const text = source.visible ? placeholderText(source) : null;
+    if (!text) continue;
+    const { x, y, width, height } = source.transform;
+    context.save();
+    context.beginPath();
+    context.rect(x, y, width, height);
+    context.clip();
+    context.setLineDash([8 * px, 6 * px]);
+    context.strokeStyle = '#64748b';
+    context.lineWidth = 2 * px;
+    context.strokeRect(x, y, width, height);
+    context.fillStyle = '#cbd5e1';
+    context.font = `${13 * px}px system-ui, sans-serif`;
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText(text, x + width / 2, y + height / 2, width - 12 * px);
+    context.restore();
+  }
+  const selected = selectedSource(state);
+  if (!selected) return;
+  const { x, y, width, height } = selected.transform;
+  context.strokeStyle = SELECTION;
+  context.lineWidth = 2 * px;
+  context.strokeRect(x, y, width, height);
+  if (selected.locked) return;
+  const size = 8 * px;
+  context.fillStyle = SELECTION;
+  for (const handle of HANDLES) {
+    const at = handlePosition(selected.transform, handle);
+    context.fillRect(at.x - size / 2, at.y - size / 2, size, size);
+  }
+}
+
+function Stage({ view, editable }: { view: 'program' | 'preview'; editable: boolean }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const drag = useRef<Drag | null>(null);
+  const [cursor, setCursor] = useState('default');
+  const [size, setSize] = useState({ width: 0, height: 0 });
+
+  useEffect(() => {
+    const element = frame.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      const { width, height } = entry.contentRect;
+      const fitted = Math.floor(Math.min(width, (height * CANVAS_WIDTH) / CANVAS_HEIGHT));
+      setSize({ width: fitted, height: Math.round((fitted * CANVAS_HEIGHT) / CANVAS_WIDTH) });
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const element = canvas.current;
+    const context = element?.getContext('2d', { alpha: false });
+    if (!element || !context || !size.width) return;
+    element.width = Math.round(size.width * devicePixelRatio);
+    element.height = Math.round(size.height * devicePixelRatio);
+    context.imageSmoothingQuality = 'medium';
+    return compositor.watch(() => {
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.drawImage(compositor[view].canvas, 0, 0, element.width, element.height);
+      if (!editable) return;
+      const ratio = element.width / CANVAS_WIDTH;
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      drawOverlay(context, size.width / CANVAS_WIDTH);
+    });
+  }, [size, view, editable]);
+
+  const scale = size.width / CANVAS_WIDTH || 1;
+  const toCanvas = (event: PointerEvent): Point => {
+    const box = event.currentTarget.getBoundingClientRect();
+    return { x: (event.clientX - box.x) / scale, y: (event.clientY - box.y) / scale };
+  };
+  const targetAt = (point: Point): { source: Source; handle: Handle | null } | null => {
+    const state = useStudioStore.getState();
+    const selected = selectedSource(state);
+    if (selected?.visible && !selected.locked) {
+      const handle = handleAt(point, selected.transform, HANDLE_REACH_PX / scale);
+      if (handle) return { source: selected, handle };
+      if (contains(selected.transform, point)) return { source: selected, handle: null };
+    }
+    const hit = editScene(state)?.sources.find((source) => source.visible && !source.locked && contains(source.transform, point));
+    return hit ? { source: hit, handle: null } : null;
+  };
+
+  const onPointerDown = (event: PointerEvent<HTMLCanvasElement>) => {
+    if (!editable || event.button !== 0) return;
+    const origin = toCanvas(event);
+    let target = targetAt(origin);
+    if (target && !target.handle) {
+      // A click selects the top source, so that small overlays can be reached above a selected background.
+      const top = editScene(useStudioStore.getState())?.sources.find((source) => source.visible && !source.locked && contains(source.transform, origin));
+      if (top) target = { source: top, handle: null };
+    }
+    useStudioStore.getState().selectSource(target?.source.id ?? null);
+    if (!target) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { sourceId: target.source.id, handle: target.handle, origin, transform: target.source.transform, moved: false };
+  };
+
+  const onPointerMove = (event: PointerEvent<HTMLCanvasElement>) => {
+    if (!editable) return;
+    const point = toCanvas(event);
+    const active = drag.current;
+    if (!active) {
+      const target = targetAt(point);
+      setCursor(target?.handle ? CURSORS[target.handle] : target ? 'move' : 'default');
+      return;
+    }
+    const dx = point.x - active.origin.x;
+    const dy = point.y - active.origin.y;
+    const state = useStudioStore.getState();
+    if (!active.moved) {
+      if (Math.hypot(dx, dy) * scale < DRAG_THRESHOLD_PX) return;
+      active.moved = true;
+      state.checkpoint();
+    }
+    const { handle, transform } = active;
+    if (!handle) {
+      const snap = event.metaKey || event.ctrlKey ? 0 : SNAP_PX / scale;
+      const { x, y } = moveBox(transform, dx, dy, snap);
+      state.setTransform(active.sourceId, { x, y });
+    } else if (event.altKey) {
+      state.setTransform(active.sourceId, cropBox(transform, handle, dx, dy));
+    } else {
+      const { x, y, width, height } = resizeBox(transform, handle, dx, dy, event.shiftKey);
+      state.setTransform(active.sourceId, { x, y, width, height, crop: transform.crop });
+    }
+  };
+
+  const endDrag = () => {
+    drag.current = null;
+  };
+
+  return (
+    <div ref={frame} className="grid min-h-0 min-w-0 flex-1 place-items-center">
+      <div className="relative" style={size}>
+        <canvas
+          ref={canvas}
+          role="img"
+          aria-label={view === 'program' ? 'Live canvas' : 'Preview canvas'}
+          style={{ ...size, cursor }}
+          className="block touch-none rounded-sm bg-black"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          onDoubleClick={() => {
+            const { selectedSourceId, openDialog } = useStudioStore.getState();
+            if (editable && selectedSourceId) openDialog({ kind: 'source', sourceId: selectedSourceId });
+          }}
+        />
+        {view === 'program' ? <ProgramBadges /> : <span className="absolute top-2.5 left-2.5 rounded bg-black/70 px-2 py-1 text-xs font-semibold">PREVIEW</span>}
+      </div>
+    </div>
+  );
+}
+
+function ProgramBadges() {
+  const { stream, record } = useRuntimeStore((state) => state.outputs);
+  const phoneConnected = useRuntimeStore((state) => state.phone.status === 'connected');
+  const { resolution, fps } = useStudioStore((state) => state.settings.video);
+  const live = isOutputActive(stream);
+  const recording = record.state === 'running';
+  const elapsed = useElapsed(record.startedAt);
+  return (
+    <>
+      <span className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded bg-black/70 px-2 py-1 text-xs font-semibold tabular-nums">
+        <span className={cx('size-2 rounded-full', live ? 'bg-bad' : 'bg-muted')} />
+        {live ? 'LIVE' : 'READY'} - {resolution.split('x')[1]}p{fps}
+        <span className={recording ? 'text-red-300' : 'text-muted'}>• REC: {clock(elapsed)}</span>
+      </span>
+      {phoneConnected && (
+        <span className="pointer-events-none absolute top-2.5 right-2.5 flex items-center gap-1.5 rounded bg-emerald-700 px-2 py-1 text-xs font-semibold text-white">
+          <Wifi size={13} /> Phone Cam (Wi-Fi)
+        </span>
+      )}
+    </>
+  );
+}
+
+export function Canvas() {
+  const studioMode = useStudioStore((state) => state.studioMode);
+  const selected = useStudioStore(selectedSource);
+  const muted = useStudioStore((state) => Boolean(activeScene(state)?.muted));
+  const { fitToScreen, openDialog, toggleSceneMute } = useStudioStore.getState();
+  return (
+    <section aria-label="Live preview" className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 rounded-lg border border-line bg-panel p-2">
+      <div className="flex min-h-0 flex-1 gap-2">
+        {studioMode && <Stage key="preview" view="preview" editable />}
+        <Stage key="program" view="program" editable={!studioMode} />
+      </div>
+      <div className="flex justify-center gap-2">
+        <Button disabled={!selected} onClick={() => selected && openDialog({ kind: 'transform', sourceId: selected.id })}>
+          <Move size={14} /> Transform
+        </Button>
+        <Button disabled={!selected || selected.locked} onClick={() => selected && fitToScreen(selected.id)}>
+          <Maximize size={14} /> Fit to Screen
+        </Button>
+        <Button aria-pressed={muted} tone={muted ? 'danger' : 'default'} onClick={() => toggleSceneMute(useStudioStore.getState().activeSceneId)}>
+          {muted ? <VolumeX size={14} /> : <Volume2 size={14} />} {muted ? 'Unmute Scene' : 'Mute Scene'}
+        </Button>
+      </div>
+    </section>
+  );
+}

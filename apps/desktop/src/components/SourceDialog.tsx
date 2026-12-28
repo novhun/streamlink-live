@@ -1,0 +1,272 @@
+import { RefreshCw, Upload } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import type { CaptureTarget, MediaAccess } from '../../electron/shared';
+import { useMediaDevices } from '../hooks/useMediaDevices';
+import { api } from '../lib/api';
+import { errorText } from '../lib/format';
+import { clamp } from '../lib/geometry';
+import { mediaKey, mediaManager } from '../lib/media';
+import { useRuntimeStore } from '../store/useRuntimeStore';
+import { useStudioStore } from '../store/useStudioStore';
+import type { Source, SourceOf, TextSettings } from '../types';
+import { Button, cx, Field, Modal, Switch } from './ui';
+
+const FONTS = [
+  ['system-ui, sans-serif', 'System'],
+  ['Arial, Helvetica, sans-serif', 'Arial'],
+  ['Georgia, serif', 'Georgia'],
+  ['Impact, "Arial Narrow", sans-serif', 'Impact'],
+  ['"Courier New", monospace', 'Courier New'],
+] as const;
+
+function CapturePicker({ source }: { source: SourceOf<'display'> | SourceOf<'window'> }) {
+  const update = useStudioStore((state) => state.updateSource);
+  const [targets, setTargets] = useState<CaptureTarget[] | null>(null);
+  const [access, setAccess] = useState<MediaAccess>('granted');
+  const [error, setError] = useState('');
+  const kind = source.type === 'display' ? 'screen' : 'window';
+  const refresh = useCallback(async () => {
+    try {
+      setTargets(await window.streamlink.listCaptureTargets(kind, true));
+      setError('');
+    } catch (failure) {
+      setTargets([]);
+      setError(errorText(failure));
+    }
+    // macOS asks for permission during the first listing, so check after it.
+    setAccess(await window.streamlink.screenAccess());
+  }, [kind]);
+  useEffect(() => void refresh(), [refresh]);
+
+  return (
+    <div className="grid gap-3">
+      {access !== 'granted' && (
+        <div className="grid gap-2 rounded-md border border-warn/40 bg-warn/10 p-3">
+          <p>Allow screen recording for this app in System Settings, then quit and open it again.</p>
+          <Button className="justify-self-start" onClick={() => void window.streamlink.openPrivacySettings('screen')}>
+            Open privacy settings
+          </Button>
+        </div>
+      )}
+      {error && <p className="text-red-300">{error}</p>}
+      <div className="grid grid-cols-3 gap-2.5">
+        {targets?.map((target) => (
+          <button
+            key={target.id}
+            type="button"
+            aria-pressed={source.settings.targetId === target.id}
+            className={cx('grid gap-1.5 rounded-lg border p-1.5 text-left', source.settings.targetId === target.id ? 'border-accent bg-accent/15' : 'border-line hover:border-edge')}
+            onClick={() => update(source.id, { settings: { targetId: target.id, displayId: target.displayId, targetName: target.name } })}
+          >
+            <span className="grid aspect-video place-items-center overflow-hidden rounded bg-black">
+              {target.thumbnail && <img src={target.thumbnail} alt="" className="max-h-full max-w-full" />}
+            </span>
+            <span className="truncate" title={target.name}>
+              {target.name}
+            </span>
+          </button>
+        ))}
+      </div>
+      {targets?.length === 0 && !error && <p className="text-muted">Nothing to capture was found.</p>}
+      <Button className="justify-self-start" onClick={() => void refresh()}>
+        <RefreshCw size={13} /> Refresh
+      </Button>
+    </div>
+  );
+}
+
+function WebcamPicker({ source }: { source: SourceOf<'webcam'> }) {
+  const update = useStudioStore((state) => state.updateSource);
+  const cameras = useMediaDevices('videoinput');
+  return (
+    <Field label="Camera" hint={cameras.length === 0 ? 'No camera was found. Connect one, or allow camera access.' : undefined}>
+      {(id) => (
+        <select
+          id={id}
+          className="field"
+          value={source.settings.deviceId ?? ''}
+          onChange={({ target }) => {
+            const camera = cameras.find((device) => device.deviceId === target.value);
+            update(source.id, { settings: { deviceId: camera?.deviceId ?? null, deviceName: camera?.label ?? '' } });
+          }}
+        >
+          <option value="">Choose a camera</option>
+          {cameras.map((camera, index) => (
+            <option key={camera.deviceId} value={camera.deviceId}>
+              {camera.label || `Camera ${index + 1}`}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
+  );
+}
+
+function ImagePicker({ source }: { source: SourceOf<'image'> }) {
+  const update = useStudioStore((state) => state.updateSource);
+  const [error, setError] = useState('');
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      update(source.id, { settings: { asset: await api.uploadImage(file), fileName: file.name } });
+      setError('');
+    } catch (failure) {
+      setError(errorText(failure));
+    }
+  };
+  return (
+    <Field label="Image" hint="PNG, JPEG, WebP or GIF, up to 40 MB. The app keeps its own copy.">
+      {(id) => (
+        <div className="grid gap-2">
+          <label className="flex h-20 items-center justify-center gap-2 rounded-lg border border-dashed border-edge hover:border-accent has-focus-visible:border-accent">
+            <Upload size={16} /> {source.settings.fileName || 'Choose an image'}
+            <input id={id} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" onChange={(event) => void upload(event.target.files?.[0])} />
+          </label>
+          {error && <p className="text-red-300">{error}</p>}
+        </div>
+      )}
+    </Field>
+  );
+}
+
+function TextFields({ source }: { source: SourceOf<'text'> }) {
+  const update = useStudioStore((state) => state.updateSource);
+  const { settings } = source;
+  const set = (patch: Partial<TextSettings>) => update(source.id, { settings: patch });
+  return (
+    <>
+      <Field label="Text">
+        {(id) => <textarea id={id} rows={3} className="field h-auto py-2" value={settings.text} onChange={(event) => set({ text: event.target.value })} />}
+      </Field>
+      <div className="grid grid-cols-3 gap-3">
+        <Field label="Font">
+          {(id) => (
+            <select id={id} className="field" value={settings.fontFamily} onChange={(event) => set({ fontFamily: event.target.value })}>
+              {FONTS.map(([value, name]) => (
+                <option key={value} value={value}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Field label="Size">
+          {(id) => (
+            <input id={id} type="number" min={8} max={400} className="field" value={settings.fontSize} onChange={(event) => set({ fontSize: clamp(Number(event.target.value) || 8, 8, 400) })} />
+          )}
+        </Field>
+        <Field label="Alignment">
+          {(id) => (
+            <select id={id} className="field" value={settings.align} onChange={(event) => set({ align: event.target.value as TextSettings['align'] })}>
+              <option value="left">Left</option>
+              <option value="center">Center</option>
+              <option value="right">Right</option>
+            </select>
+          )}
+        </Field>
+        <Field label="Color">
+          {(id) => <input id={id} type="color" className="field p-1" value={settings.color} onChange={(event) => set({ color: event.target.value })} />}
+        </Field>
+        <Field label="Background">
+          {(id) => (
+            <input id={id} type="color" className="field p-1 disabled:opacity-40" disabled={!settings.background} value={settings.background ?? '#000000'} onChange={(event) => set({ background: event.target.value })} />
+          )}
+        </Field>
+      </div>
+      <div className="flex gap-6">
+        <Switch compact label="Bold" checked={settings.bold} onChange={(bold) => set({ bold })} />
+        <Switch compact label="Show background" checked={settings.background !== null} onChange={(on) => set({ background: on ? '#0f131a' : null })} />
+      </div>
+    </>
+  );
+}
+
+function BrowserFields({ source }: { source: SourceOf<'browser'> }) {
+  const update = useStudioStore((state) => state.updateSource);
+  const [draft, setDraft] = useState({ url: source.settings.url, width: source.settings.width, height: source.settings.height });
+  const [error, setError] = useState('');
+  const apply = () => {
+    const text = draft.url.trim();
+    try {
+      const url = new URL(/^[a-z]+:\/\//i.test(text) ? text : `https://${text}`);
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('protocol');
+      setError('');
+      const size = { width: clamp(Math.round(draft.width) || 1280, 16, 1920), height: clamp(Math.round(draft.height) || 720, 16, 1080) };
+      setDraft({ url: url.href, ...size });
+      update(source.id, { settings: { url: url.href, ...size } });
+    } catch {
+      setError('Enter a web address, such as https://example.com/overlay.');
+    }
+  };
+  return (
+    <form
+      className="grid gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        apply();
+      }}
+    >
+      <Field label="Web address" hint="The page is shown without its sound. Transparent pages keep their transparency.">
+        {(id) => <input id={id} className="field" placeholder="https://" value={draft.url} onChange={(event) => setDraft({ ...draft, url: event.target.value })} />}
+      </Field>
+      {error && <p className="text-red-300">{error}</p>}
+      <div className="grid grid-cols-3 items-end gap-3">
+        <Field label="Width">
+          {(id) => <input id={id} type="number" min={16} max={1920} className="field" value={draft.width} onChange={(event) => setDraft({ ...draft, width: Number(event.target.value) })} />}
+        </Field>
+        <Field label="Height">
+          {(id) => <input id={id} type="number" min={16} max={1080} className="field" value={draft.height} onChange={(event) => setDraft({ ...draft, height: Number(event.target.value) })} />}
+        </Field>
+        <Button type="submit">Load page</Button>
+      </div>
+    </form>
+  );
+}
+
+function SourceFields({ source }: { source: Source }) {
+  switch (source.type) {
+    case 'display':
+    case 'window':
+      return <CapturePicker source={source} />;
+    case 'webcam':
+      return <WebcamPicker source={source} />;
+    case 'image':
+      return <ImagePicker source={source} />;
+    case 'text':
+      return <TextFields source={source} />;
+    case 'browser':
+      return <BrowserFields source={source} />;
+    case 'wificam':
+      return <p className="text-muted">Scan the QR code in the Wi-Fi Camera panel with your phone. Choose the size, frame rate and lens on the phone.</p>;
+  }
+}
+
+export function SourceDialog({ source, onClose }: { source: Source; onClose: () => void }) {
+  const update = useStudioStore((state) => state.updateSource);
+  const status = useRuntimeStore((state) => state.media[mediaKey(source) ?? '']);
+  return (
+    <Modal
+      title={source.name}
+      width={source.type === 'display' || source.type === 'window' ? 'max-w-3xl' : 'max-w-xl'}
+      onClose={onClose}
+      footer={
+        <Button tone="primary" onClick={onClose}>
+          Done
+        </Button>
+      }
+    >
+      <div className="grid gap-4">
+        <Field label="Name">
+          {(id) => <input id={id} className="field" maxLength={60} defaultValue={source.name} onBlur={(event) => event.target.value.trim() !== source.name && update(source.id, { name: event.target.value })} />}
+        </Field>
+        <SourceFields source={source} />
+        {status?.state === 'error' && (
+          <div className="flex items-center justify-between gap-3 rounded-md border border-bad/40 bg-bad/10 p-3">
+            <p>{status.message}</p>
+            <Button onClick={() => mediaManager.retry(source)}>Try again</Button>
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}

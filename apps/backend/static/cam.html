@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f131a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:,">
+<title>StreamLink Live Camera</title>
+<style>
+  :root { --bg:#0f131a; --panel:#161c26; --line:#242d3d; --blue:#3b82f6; --green:#10b981; --red:#ef4444; --amber:#f59e0b; --text:#e5e9f0; --muted:#8b97ab; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overscroll-behavior:none; }
+  body { display:flex; flex-direction:column; height:100dvh; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  header { display:flex; align-items:center; gap:10px; padding:10px 14px; }
+  h1 { font-size:15px; font-weight:600; margin:0; flex:1; }
+  .badge { display:inline-flex; align-items:center; gap:7px; font-size:13px; font-weight:600; padding:5px 11px; border-radius:99px; background:var(--panel); border:1px solid var(--line); }
+  .badge i { width:8px; height:8px; border-radius:50%; background:var(--muted); }
+  .badge[data-state=live] i { background:var(--green); }
+  .badge[data-state=wait] i { background:var(--amber); }
+  .badge[data-state=error] i { background:var(--red); }
+  main { position:relative; flex:1; min-height:0; margin:0 10px; border-radius:14px; overflow:hidden; background:#05070a; border:1px solid var(--line); }
+  video { width:100%; height:100%; object-fit:contain; display:block; }
+  video.mirror { transform:scaleX(-1); }
+  .stats { position:absolute; left:10px; bottom:10px; font-size:12px; font-variant-numeric:tabular-nums; background:#0f131acc; padding:4px 9px; border-radius:7px; }
+  .cover { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px; text-align:center; background:var(--bg); overflow:auto; }
+  .cover h2 { font-size:20px; margin:0; text-wrap:balance; }
+  .cover p { margin:0; color:var(--muted); max-width:34ch; }
+  .cover a { color:#7fb0ff; }
+  input { width:9ch; text-align:center; font:600 26px ui-monospace, Menlo, monospace; letter-spacing:.12em; padding:10px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--text); }
+  button, select { font:inherit; color:inherit; background:var(--panel); border:1px solid var(--line); border-radius:12px; min-height:48px; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+  button.primary { background:var(--blue); border-color:var(--blue); color:#fff; font-weight:600; padding:0 26px; }
+  footer { display:grid; grid-template-columns:repeat(6, 1fr); gap:8px; padding:10px; }
+  footer button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:12px; min-height:60px; padding:4px; grid-column:span 2; }
+  footer button svg { width:22px; height:22px; }
+  footer button[aria-pressed=true] { background:#1c3358; border-color:var(--blue); }
+  footer button.off { background:#3a1a20; border-color:var(--red); }
+  footer button:disabled { opacity:.4; }
+  footer label { grid-column:span 3; display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); }
+  footer select { flex:1; min-height:44px; padding:0 10px; color:var(--text); }
+  @media (orientation:landscape) and (max-height:520px) {
+    body { flex-direction:row; flex-wrap:wrap; }
+    header { width:100%; padding:6px 14px; }
+    main { flex:1; height:calc(100% - 52px); margin:0 0 8px 10px; }
+    footer { width:210px; align-content:center; }
+    footer label { grid-column:span 6; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>StreamLink Live</h1>
+  <span class="badge" id="badge" data-state="idle" role="status"><i></i><span id="status">Not connected</span></span>
+</header>
+
+<main>
+  <video id="video" autoplay playsinline muted></video>
+  <div class="stats" id="stats" hidden></div>
+  <section class="cover" id="cover">
+    <h2 id="cover-title">Use this phone as a camera</h2>
+    <p id="cover-text">Video goes straight to your computer over your own Wi-Fi.</p>
+    <input id="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000000" aria-label="Pairing code" hidden>
+    <button class="primary" id="start">Start camera</button>
+    <p><a href="/ca.crt" id="ca">Install the certificate</a> to remove the browser's security warning.</p>
+  </section>
+</main>
+
+<footer>
+  <button id="flip" disabled>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/></svg>
+    <span id="flip-label">Front</span>
+  </button>
+  <button id="torch" disabled aria-pressed="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+    <span id="torch-label">Torch</span>
+  </button>
+  <button id="mic" disabled>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
+    <span id="mic-label">Mic on</span>
+  </button>
+  <label>Size <select id="resolution"><option value="720">720p</option><option value="1080" selected>1080p</option></select></label>
+  <label>FPS <select id="fps"><option value="30" selected>30</option><option value="60">60</option></select></label>
+</footer>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem(key, value); } catch { /* private browsing */ } },
+};
+
+const state = {
+  code: location.hash.slice(1).replace(/\D/g, '') || store.get('code', ''),
+  deviceId: store.get('deviceId', '') || Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''),
+  facing: store.get('facing', 'environment'),
+  height: Number(store.get('height', 1080)),
+  fps: Number(store.get('fps', 30)),
+  micOn: store.get('mic', 'on') === 'on',
+  torch: false,
+  running: false,
+  stream: null,
+  pc: null,
+  offerId: null,
+  transport: null,
+  attempt: 0,
+  retryTimer: 0,
+  stalledTimer: 0,
+  wakeLock: null,
+  switching: Promise.resolve(),
+};
+store.set('deviceId', state.deviceId);
+$('resolution').value = String(state.height);
+$('fps').value = String(state.fps);
+
+function deviceName() {
+  const ua = navigator.userAgent;
+  if (/iPhone/.test(ua)) return 'iPhone';
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'iPad';
+  const android = ua.match(/Android [^;)]*;\s*([^;)]+?)(?:\s+Build|[;)])/);
+  if (android) return android[1].trim() === 'K' ? 'Android phone' : android[1].trim();
+  return 'Browser camera';
+}
+
+function setStatus(kind, text) { $('badge').dataset.state = kind; $('status').textContent = text; }
+
+function showCover(title, text, { button = 'Try again', askCode = false } = {}) {
+  $('cover-title').textContent = title;
+  $('cover-text').textContent = text;
+  $('start').textContent = button;
+  $('code').hidden = !askCode;
+  $('cover').hidden = false;
+  if (askCode) $('code').focus();
+}
+
+/* ---- camera ---- */
+
+const video = () => state.stream?.getVideoTracks()[0];
+const audio = () => state.stream?.getAudioTracks()[0];
+
+async function openCamera() {
+  const base = { facingMode: { ideal: state.facing } };
+  const wanted = { ...base, width: { ideal: Math.round(state.height * 16 / 9) }, height: { ideal: state.height }, frameRate: { ideal: state.fps, max: state.fps } };
+  const sound = { echoCancellation: false, noiseSuppression: true, autoGainControl: true, sampleRate: { ideal: 48000 } };
+  // Some devices refuse a combination outright, so ask for less each time.
+  const attempts = [{ video: wanted, audio: sound }, { video: base, audio: sound }, { video: wanted, audio: false }];
+  let failure;
+  for (const constraints of attempts) {
+    try { return await navigator.mediaDevices.getUserMedia(constraints); }
+    catch (error) { failure = error; }
+  }
+  throw failure;
+}
+
+/* Phones can't open two cameras at once: release the old one first. */
+async function restartCamera() {
+  state.stream?.getTracks().forEach((track) => { track.onended = null; track.stop(); });
+  state.stream = await openCamera();
+  state.torch = false;
+  const track = video();
+  track.contentHint = 'motion';
+  track.onended = () => { if (state.running) queueCameraRestart(); };
+  if (audio()) audio().enabled = state.micOn;
+  $('video').srcObject = state.stream;
+  $('video').classList.toggle('mirror', (track.getSettings().facingMode || state.facing) === 'user');
+  $('video').play().catch(() => {});
+  if (state.pc) {
+    for (const sender of state.pc.getSenders()) {
+      const next = sender === state.pc.videoSender ? track : audio() || null;
+      await sender.replaceTrack(next);
+    }
+    await tuneSender();
+  }
+  refreshControls();
+  reportCamera();
+}
+
+function queueCameraRestart() {
+  state.switching = state.switching.then(restartCamera).catch(cameraFailed);
+  return state.switching;
+}
+
+function cameraFailed(error) {
+  const messages = {
+    NotAllowedError: ['Camera access is off', 'Allow the camera and microphone for this page in your browser settings, then try again.'],
+    NotFoundError: ['No camera found', 'This device has no camera that the browser can use.'],
+    NotReadableError: ['The camera is busy', 'Close other apps that use the camera, then try again.'],
+  };
+  const [title, text] = messages[error.name] || ['The camera did not start', error.message || String(error)];
+  stop();
+  setStatus('error', 'Camera off');
+  showCover(title, text);
+}
+
+function refreshControls() {
+  const track = video();
+  const on = Boolean(track);
+  $('flip').disabled = !on;
+  $('flip-label').textContent = state.facing === 'user' ? 'Use rear' : 'Use front';
+  const capabilities = track?.getCapabilities?.() || {};
+  $('torch').disabled = !capabilities.torch;
+  $('torch').setAttribute('aria-pressed', String(state.torch));
+  $('torch-label').textContent = !on ? 'Torch' : capabilities.torch ? (state.torch ? 'Torch on' : 'Torch off') : 'No torch';
+  $('mic').disabled = !audio();
+  $('mic').classList.toggle('off', Boolean(audio()) && !state.micOn);
+  $('mic-label').textContent = on && !audio() ? 'No mic' : state.micOn ? 'Mic on' : 'Mic muted';
+}
+
+function reportCamera() {
+  const s = video()?.getSettings() || {};
+  send({ type: 'camera-state', width: s.width, height: s.height, fps: s.frameRate, facing: state.facing, micOn: state.micOn && Boolean(audio()), torch: state.torch });
+}
+
+/* ---- signaling: WebSocket first, HTTPS long polling when the browser refuses it ---- */
+
+class SocketTransport {
+  constructor(handlers) { this.handlers = handlers; }
+  open(join) {
+    return new Promise((resolve, reject) => {
+      const socket = this.socket = new WebSocket(`wss://${location.host}/ws/signaling`);
+      const timer = setTimeout(() => { reject(new Error('timeout')); socket.close(); }, 5000);
+      socket.onopen = () => socket.send(JSON.stringify(join));
+      socket.onmessage = ({ data }) => {
+        const message = JSON.parse(data);
+        if (message.type === 'joined' || message.type === 'error') { clearTimeout(timer); this.joined = message.type === 'joined'; resolve(message); }
+        else this.handlers.message(message);
+      };
+      socket.onclose = () => { clearTimeout(timer); reject(new Error('closed')); if (this.joined) this.handlers.closed(); };
+      this.keepAlive = setInterval(() => this.send({ type: 'ping' }), 10000);
+    });
+  }
+  send(message) { if (this.socket.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message)); }
+  close() { this.joined = false; clearInterval(this.keepAlive); this.socket.close(); }
+}
+
+class PollTransport {
+  constructor(handlers) { this.handlers = handlers; this.queue = Promise.resolve(); }
+  async request(path, body) {
+    const response = await fetch(path, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json', 'X-Session': this.session || '' },
+      body: body && JSON.stringify(body),
+      keepalive: body?.type === 'bye',
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  }
+  async open(join) {
+    const reply = await this.request('/signal/join', join);
+    if (reply.type === 'joined') { this.session = reply.session; this.active = true; setTimeout(() => this.loop()); }
+    return reply;
+  }
+  async loop() {
+    while (this.active) {
+      try {
+        const { messages, connected } = await this.request('/signal/poll');
+        if (!this.active) return;
+        messages.forEach((message) => this.handlers.message(message));
+        if (!connected) throw new Error('replaced');
+      } catch {
+        if (this.active) { this.active = false; this.handlers.closed(); }
+        return;
+      }
+    }
+  }
+  send(message) { this.queue = this.queue.then(() => this.request('/signal/send', message)).catch(() => {}); }
+  close() { if (this.active) { this.active = false; this.send({ type: 'bye' }); } }
+}
+
+const send = (message) => state.transport?.send(message);
+
+async function connect() {
+  clearTimeout(state.retryTimer);
+  if (!state.running) return;
+  dropConnection();
+  setStatus('wait', state.attempt ? 'Reconnecting…' : 'Connecting…');
+  const join = { type: 'join', code: state.code, deviceId: state.deviceId, deviceName: deviceName() };
+  const order = state.preferPolling ? [PollTransport] : [SocketTransport, PollTransport];
+  let reply;
+  for (const Transport of order) {
+    const transport = new Transport({
+      message: (message) => { if (state.transport === transport) onMessage(message).catch(retry); },
+      closed: () => { if (state.transport === transport) retry(); },
+    });
+    state.transport = transport;
+    try {
+      reply = await transport.open(join);
+      if (Transport === PollTransport) state.preferPolling = true;
+      break;
+    } catch { transport.close(); }
+  }
+  if (!state.running) return dropConnection();
+  if (!reply) return retry();
+  if (reply.type === 'error') return refused(reply.reason);
+  store.set('code', state.code);
+  if (reply.desktopOnline) await offer().catch(retry);
+  else setStatus('wait', 'Waiting for the studio');
+}
+
+function refused(reason) {
+  if (reason === 'busy') { setStatus('wait', 'Another phone is live'); return retry(true); }
+  stop();
+  setStatus('error', 'Not paired');
+  if (reason === 'locked') showCover('Too many wrong codes', 'Wait a minute, then enter the code shown in StreamLink Live.', { button: 'Connect', askCode: true });
+  else showCover('Enter the pairing code', 'It is the 6-digit code under the QR code in StreamLink Live.', { button: 'Connect', askCode: true });
+}
+
+function retry(keepStatus) {
+  if (!state.running) return;
+  dropConnection();
+  if (keepStatus !== true) setStatus('wait', 'Reconnecting…');
+  clearTimeout(state.retryTimer);
+  state.retryTimer = setTimeout(connect, Math.min(8000, 600 * 1.7 ** state.attempt++));
+}
+
+async function onMessage(message) {
+  if (message.type === 'desktop-online' || message.type === 'request-offer') return offer();
+  if (message.type === 'desktop-offline') { closePeer(); setStatus('wait', 'Waiting for the studio'); return; }
+  if (message.type === 'disconnect') {
+    stop();
+    setStatus('idle', 'Disconnected');
+    showCover('Disconnected by the studio', 'The camera is off. Start it again when you need it.', { button: 'Start camera' });
+    return;
+  }
+  if (!state.pc || message.offerId !== state.offerId) return;
+  if (message.type === 'answer') await state.pc.setRemoteDescription({ type: 'answer', sdp: message.sdp });
+  if (message.type === 'ice' && message.candidate) await state.pc.addIceCandidate(message.candidate);
+}
+
+/* ---- WebRTC ---- */
+
+function preferH264(transceiver) {
+  const codecs = window.RTCRtpReceiver?.getCapabilities?.('video')?.codecs;
+  if (!codecs || !transceiver.setCodecPreferences) return;
+  const h264 = codecs.filter((codec) => codec.mimeType === 'video/H264');
+  const rest = codecs.filter((codec) => codec.mimeType !== 'video/H264');
+  try { transceiver.setCodecPreferences([...h264, ...rest]); } catch { /* keep the browser's order */ }
+}
+
+async function tuneSender() {
+  const sender = state.pc?.videoSender;
+  if (!sender) return;
+  const parameters = sender.getParameters();
+  if (!parameters.encodings?.length) return;
+  const megabits = { '720-30': 5, '720-60': 7, '1080-30': 9, '1080-60': 14 }[`${state.height}-${state.fps}`] || 8;
+  parameters.encodings[0].maxBitrate = megabits * 1e6;
+  parameters.encodings[0].maxFramerate = state.fps;
+  parameters.degradationPreference = 'maintain-resolution';
+  try { await sender.setParameters(parameters); } catch { /* limits stay at the browser's defaults */ }
+}
+
+async function offer() {
+  await state.switching;
+  closePeer();
+  if (!state.stream) return;
+  // LAN only: host candidates are enough, so no STUN or TURN server is set.
+  const pc = state.pc = new RTCPeerConnection({ iceServers: [], bundlePolicy: 'max-bundle' });
+  const offerId = state.offerId = Math.random().toString(36).slice(2);
+  const picture = pc.addTransceiver(video(), { direction: 'sendonly', streams: [state.stream] });
+  pc.addTransceiver(audio() || 'audio', { direction: 'sendonly', streams: [state.stream] });
+  pc.videoSender = picture.sender;
+  preferH264(picture);
+  pc.onicecandidate = ({ candidate }) => { if (candidate) send({ type: 'ice', offerId, candidate: candidate.toJSON() }); };
+  pc.onconnectionstatechange = () => {
+    if (state.pc !== pc) return;
+    clearTimeout(state.stalledTimer);
+    if (pc.connectionState === 'connected') { state.attempt = 0; setStatus('live', 'Live'); tuneSender(); reportCamera(); }
+    if (pc.connectionState === 'failed') retry();
+    if (pc.connectionState === 'disconnected') { setStatus('wait', 'Weak signal…'); state.stalledTimer = setTimeout(retry, 3000); }
+  };
+  state.stalledTimer = setTimeout(() => { if (state.pc === pc && pc.connectionState !== 'connected') retry(); }, 12000);
+  await pc.setLocalDescription(await pc.createOffer());
+  send({ type: 'offer', offerId, sdp: pc.localDescription.sdp });
+  setStatus('wait', 'Connecting…');
+}
+
+function closePeer() {
+  clearTimeout(state.stalledTimer);
+  if (state.pc) { state.pc.onconnectionstatechange = null; state.pc.close(); state.pc = null; }
+  $('stats').hidden = true;
+}
+
+function dropConnection() {
+  closePeer();
+  const transport = state.transport;
+  state.transport = null;
+  transport?.close();
+}
+
+/* ---- lifecycle ---- */
+
+async function start() {
+  if (!$('code').hidden) state.code = $('code').value.replace(/\D/g, '');
+  if (!navigator.mediaDevices?.getUserMedia) {
+    return showCover('This browser can\'t use the camera', 'Open this address in Safari (iPhone) or Chrome (Android). Pages inside other apps are often blocked.');
+  }
+  if (!/^\d{6}$/.test(state.code)) return refused('bad-code');
+  $('start').disabled = true;
+  state.running = true;
+  state.attempt = 0;
+  setStatus('wait', 'Starting camera…');
+  try { await restartCamera(); }
+  catch (error) { return cameraFailed(error); }
+  finally { $('start').disabled = false; }
+  $('cover').hidden = true;
+  keepAwake();
+  connect();
+}
+
+function stop() {
+  state.running = false;
+  clearTimeout(state.retryTimer);
+  dropConnection();
+  state.stream?.getTracks().forEach((track) => { track.onended = null; track.stop(); });
+  state.stream = null;
+  $('video').srcObject = null;
+  state.wakeLock?.release().catch(() => {});
+  state.wakeLock = null;
+  refreshControls();
+}
+
+async function keepAwake() {
+  try { state.wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* low battery or unsupported */ }
+}
+
+$('start').onclick = start;
+$('code').onkeydown = (event) => { if (event.key === 'Enter') start(); };
+$('flip').onclick = () => {
+  state.facing = state.facing === 'user' ? 'environment' : 'user';
+  store.set('facing', state.facing);
+  queueCameraRestart();
+};
+$('mic').onclick = () => {
+  state.micOn = !state.micOn;
+  store.set('mic', state.micOn ? 'on' : 'off');
+  if (audio()) audio().enabled = state.micOn;
+  refreshControls();
+  reportCamera();
+};
+$('torch').onclick = async () => {
+  try { await video().applyConstraints({ advanced: [{ torch: !state.torch }] }); state.torch = !state.torch; }
+  catch { $('torch').disabled = true; }
+  refreshControls();
+  reportCamera();
+};
+$('resolution').onchange = ({ target }) => { state.height = Number(target.value); store.set('height', state.height); if (state.running) queueCameraRestart(); };
+$('fps').onchange = ({ target }) => { state.fps = Number(target.value); store.set('fps', state.fps); if (state.running) queueCameraRestart(); };
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !state.running) return;
+  keepAwake();
+  // iOS stops the camera in the background.
+  if (video()?.readyState !== 'live' || video().muted) queueCameraRestart();
+  if (state.pc?.connectionState !== 'connected') { state.attempt = 0; connect(); }
+});
+addEventListener('pagehide', () => { if (state.running) state.transport?.close(); });
+addEventListener('pageshow', (event) => { if (event.persisted && state.running) { state.attempt = 0; connect(); } });
+addEventListener('online', () => { if (state.running && state.pc?.connectionState !== 'connected') { state.attempt = 0; connect(); } });
+
+let lastFrames = 0;
+setInterval(async () => {
+  if (state.pc?.connectionState !== 'connected') { lastFrames = 0; return; }
+  const report = await state.pc.getStats();
+  report.forEach((item) => {
+    if (item.type !== 'outbound-rtp' || item.kind !== 'video') return;
+    const fps = item.framesPerSecond ?? Math.max(0, item.framesEncoded - lastFrames);
+    lastFrames = item.framesEncoded;
+    if (!item.frameWidth) return;
+    $('stats').textContent = `${item.frameWidth}×${item.frameHeight} · ${Math.round(fps)} fps`;
+    $('stats').hidden = false;
+  });
+}, 1000);
+
+refreshControls();
+if (!/^\d{6}$/.test(state.code)) showCover('Enter the pairing code', 'It is the 6-digit code under the QR code in StreamLink Live.', { button: 'Connect', askCode: true });
+</script>
+</body>
+</html>

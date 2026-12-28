@@ -1,0 +1,60 @@
+import { QRCodeSVG } from 'qrcode.react';
+import { SHORTCUTS } from '../hooks/useShortcuts';
+import { useRuntimeStore } from '../store/useRuntimeStore';
+import { shortcutText } from './Menu';
+import { Modal } from './ui';
+
+export function CertificateDialog({ onClose }: { onClose: () => void }) {
+  const info = useRuntimeStore((state) => state.info);
+  const url = info ? `${info.baseUrl}/ca.crt` : '';
+  return (
+    <Modal title="Trust the certificate on your phone" width="max-w-2xl" onClose={onClose}>
+      <div className="grid gap-5 select-text">
+        <div className="flex items-center gap-4">
+          <div className="shrink-0 rounded-md bg-white p-2">{url && <QRCodeSVG value={url} size={104} title="Certificate download" />}</div>
+          <p className="text-pretty text-muted">
+            This is optional. Without it, your phone shows a warning the first time: choose the advanced option, then continue to the page. To remove the warning, scan this code and install the certificate.
+          </p>
+        </div>
+        <section>
+          <h3 className="mb-1.5 font-semibold">iPhone and iPad (Safari)</h3>
+          <ol className="grid list-decimal gap-1 pl-5 text-muted marker:text-ink">
+            <li>Open the link and allow the profile download.</li>
+            <li>In Settings, General, VPN &amp; Device Management, install the StreamLink Live profile.</li>
+            <li>In Settings, General, About, Certificate Trust Settings, turn on StreamLink Live.</li>
+          </ol>
+        </section>
+        <section>
+          <h3 className="mb-1.5 font-semibold">Android (Chrome)</h3>
+          <ol className="grid list-decimal gap-1 pl-5 text-muted marker:text-ink">
+            <li>Open the link and download the file.</li>
+            <li>In Settings, search for “CA certificate”, and choose to install it from storage.</li>
+            <li>Select streamlink-live-ca.crt and confirm.</li>
+          </ol>
+        </section>
+        <p className="text-xs text-muted">
+          The certificate only works for private network addresses, not for websites. SHA-256: <span className="font-mono break-all">{info?.caFingerprint}</span>
+        </p>
+      </div>
+    </Modal>
+  );
+}
+
+export function HelpDialog({ onClose }: { onClose: () => void }) {
+  const info = useRuntimeStore((state) => state.info);
+  return (
+    <Modal title="Shortcuts and version" onClose={onClose}>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2">
+        {SHORTCUTS.map(([keys, action]) => (
+          <div key={keys} className="contents">
+            <dt className="font-medium whitespace-nowrap">{shortcutText(keys)}</dt>
+            <dd className="text-muted">{shortcutText(action)}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-5 text-xs text-muted">
+        StreamLink Live {info?.version} · FFmpeg {info?.ffmpeg.version ?? 'not found'}
+      </p>
+    </Modal>
+  );
+}

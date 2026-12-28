@@ -1,0 +1,17 @@
+{
+  "name": "streamlink-live",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Live streaming and screen recording studio with a zero-install Wi-Fi phone camera",
+  "workspaces": ["apps/desktop"],
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "npm run dev -w @streamlink/desktop",
+    "typecheck": "npm run typecheck -w @streamlink/desktop",
+    "test": "npm run test -w @streamlink/desktop && node scripts/python.mjs -m pytest -q apps/backend/tests",
+    "bundle:ffmpeg": "node scripts/bundle-ffmpeg.mjs",
+    "bundle:backend": "node scripts/build-backend.mjs",
+    "dist": "npm run bundle:ffmpeg && npm run bundle:backend && npm run dist -w @streamlink/desktop"
+  }
+}

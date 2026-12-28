@@ -1,0 +1,28 @@
+appId: live.streamlink.desktop
+productName: StreamLink Live
+directories:
+  output: release
+files:
+  - out/**
+  - package.json
+extraResources:
+  - from: resources/backend
+    to: backend
+  - from: resources/bin
+    to: bin
+mac:
+  category: public.app-category.video
+  target: [dmg]
+  hardenedRuntime: true
+  entitlements: resources/entitlements.mac.plist
+  entitlementsInherit: resources/entitlements.mac.plist
+  extendInfo:
+    NSCameraUsageDescription: StreamLink Live shows your camera in your scenes.
+    NSMicrophoneUsageDescription: StreamLink Live mixes your microphone into your stream and recordings.
+    NSAudioCaptureUsageDescription: StreamLink Live mixes your computer's sound into your stream and recordings.
+    NSLocalNetworkUsageDescription: StreamLink Live connects to your phone's camera over Wi-Fi.
+win:
+  target: [nsis]
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true

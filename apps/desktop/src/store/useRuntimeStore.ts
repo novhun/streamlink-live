@@ -1,0 +1,101 @@
+import { create } from 'zustand';
+import type { BackendInfo, ChannelId, OutputKind, OutputSnapshot } from '../types';
+
+/** Live state that is never saved. */
+
+export interface PhoneStats {
+  width: number;
+  height: number;
+  fps: number;
+  latencyMs: number | null;
+  bitrateKbps: number;
+}
+
+export interface PhoneState {
+  status: 'waiting' | 'connecting' | 'connected' | 'reconnecting';
+  deviceName: string;
+  stream: MediaStream | null;
+  stats: PhoneStats | null;
+  micOn: boolean;
+}
+
+export type MediaStatus = { state: 'loading' | 'ready' } | { state: 'error'; message: string };
+export type ChannelStatus = { state: 'off' | 'loading' | 'ready' } | { state: 'error'; message: string };
+
+export interface OutputView extends OutputSnapshot {
+  startedAt: number | null;
+  /** The stream dropped, and the app is trying again. */
+  reconnecting: boolean;
+}
+
+export interface Toast {
+  id: number;
+  tone: 'error' | 'success' | 'info';
+  text: string;
+  action?: { label: string; run: () => void };
+}
+
+interface RuntimeState {
+  info: BackendInfo | null;
+  online: boolean;
+  cpu: number;
+  encoderCpu: number;
+  renderFps: number;
+  outputs: Record<OutputKind, OutputView>;
+  /** Frames that the canvas skipped since the last output started. */
+  skippedFrames: number;
+  phone: PhoneState;
+  media: Record<string, MediaStatus>;
+  channels: Record<ChannelId, ChannelStatus>;
+  toasts: Toast[];
+  setOutput(kind: OutputKind, patch: Partial<OutputView>): void;
+  setPhone(patch: Partial<PhoneState>): void;
+  setMedia(key: string, status: MediaStatus | null): void;
+  setChannelStatus(id: ChannelId, status: ChannelStatus): void;
+  notify(tone: Toast['tone'], text: string, action?: Toast['action']): void;
+  dismiss(id: number): void;
+}
+
+const idle: OutputView = {
+  state: 'idle', error: null, target: null, encoder: null, fps: 0, bitrate: 0,
+  droppedFrames: 0, time: 0, speed: 0, startedAt: null, reconnecting: false,
+};
+
+export const NO_PHONE: PhoneState = { status: 'waiting', deviceName: '', stream: null, stats: null, micOn: true };
+
+let toastId = 0;
+
+export const useRuntimeStore = create<RuntimeState>()((set, get) => ({
+  info: null,
+  online: false,
+  cpu: 0,
+  encoderCpu: 0,
+  renderFps: 0,
+  outputs: { record: idle, stream: idle, virtualcam: idle },
+  skippedFrames: 0,
+  phone: NO_PHONE,
+  media: {},
+  channels: { desktop: { state: 'off' }, mic: { state: 'off' }, phone: { state: 'off' } },
+  toasts: [],
+
+  setOutput: (kind, patch) => set((state) => ({ outputs: { ...state.outputs, [kind]: { ...state.outputs[kind], ...patch } } })),
+  setPhone: (patch) => set((state) => ({ phone: { ...state.phone, ...patch } })),
+  setMedia: (key, status) =>
+    set((state) => {
+      const media = { ...state.media };
+      if (status) media[key] = status;
+      else delete media[key];
+      return { media };
+    }),
+  setChannelStatus: (id, status) => set((state) => ({ channels: { ...state.channels, [id]: status } })),
+  notify: (tone, text, action) => {
+    if (get().toasts.some((toast) => toast.text === text)) return;
+    const id = ++toastId;
+    set((state) => ({ toasts: [...state.toasts, { id, tone, text, action }].slice(-4) }));
+    setTimeout(() => get().dismiss(id), tone === 'error' ? 12_000 : 6_000);
+  },
+  dismiss: (id) => set((state) => ({ toasts: state.toasts.filter((toast) => toast.id !== id) })),
+}));
+
+export const isOutputActive = (output: OutputView) =>
+  output.reconnecting || output.state === 'starting' || output.state === 'running' || output.state === 'stopping';

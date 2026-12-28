@@ -1,0 +1,108 @@
+import { useState } from 'react';
+import { api } from '../lib/api';
+import { errorText } from '../lib/format';
+import { toggleOutput } from '../lib/outputs';
+import { disconnectPhone } from '../hooks/useWebRTC';
+import { isOutputActive, useRuntimeStore } from '../store/useRuntimeStore';
+import { editSceneId, selectedSource, useStudioStore } from '../store/useStudioStore';
+import { Menu, type MenuEntry } from './Menu';
+import { cx } from './ui';
+
+export async function copyCameraLink(): Promise<void> {
+  const { info, notify } = useRuntimeStore.getState();
+  if (!info) return;
+  await navigator.clipboard.writeText(info.pairingUrl);
+  notify('success', 'Camera link copied.');
+}
+
+async function newPairingCode(): Promise<void> {
+  try {
+    useRuntimeStore.setState({ info: await api.rotatePairing() });
+  } catch (error) {
+    useRuntimeStore.getState().notify('error', errorText(error));
+  }
+}
+
+function useMenus(): Record<string, MenuEntry[]> {
+  const studio = useStudioStore();
+  const outputs = useRuntimeStore((state) => state.outputs);
+  const phoneStatus = useRuntimeStore((state) => state.phone.status);
+  const info = useRuntimeStore((state) => state.info);
+  const sceneId = editSceneId(studio);
+  const source = selectedSource(studio);
+  const streaming = isOutputActive(outputs.stream);
+  const recording = isOutputActive(outputs.record);
+  const folder = studio.settings.recording.directory || info?.defaultRecordDir || '';
+
+  return {
+    File: [
+      { label: 'Settings…', shortcut: 'Mod+,', run: () => studio.openDialog({ kind: 'settings' }) },
+      { label: 'Open recordings folder', disabled: !folder, run: () => void window.streamlink.openFolder(folder) },
+      'separator',
+      { label: 'Quit', run: () => window.streamlink.quit() },
+    ],
+    Edit: [
+      { label: 'Undo', shortcut: 'Mod+Z', disabled: studio.past.length === 0, run: studio.undo },
+      { label: 'Redo', shortcut: 'Mod+Shift+Z', disabled: studio.future.length === 0, run: studio.redo },
+      'separator',
+      { label: 'Duplicate source', shortcut: 'Mod+D', disabled: !source, run: () => source && studio.duplicateSource(source.id) },
+      { label: 'Transform…', disabled: !source, run: () => source && studio.openDialog({ kind: 'transform', sourceId: source.id }) },
+      { label: 'Fit to screen', disabled: !source || source.locked, run: () => source && studio.fitToScreen(source.id) },
+      { label: 'Remove source', shortcut: 'Delete', disabled: !source, run: () => source && studio.removeSource(source.id) },
+    ],
+    View: [
+      { label: 'Studio mode', checked: studio.studioMode, run: () => studio.setStudioMode(!studio.studioMode) },
+      { label: 'Safe areas', checked: studio.safeAreas, run: studio.toggleSafeAreas },
+      'separator',
+      { label: 'Full screen', run: () => window.streamlink.toggleFullScreen() },
+    ],
+    Scenes: [
+      { label: 'Add scene', run: studio.addScene },
+      { label: 'Rename scene', run: () => studio.startRenaming(sceneId) },
+      { label: 'Duplicate scene', run: () => studio.duplicateScene(sceneId) },
+      { label: 'Delete scene', disabled: studio.scenes.length < 2, run: () => studio.removeScene(sceneId) },
+      'separator',
+      ...studio.scenes.map((scene) => ({ label: scene.name, checked: scene.id === sceneId, run: () => studio.selectScene(scene.id) })),
+    ],
+    Tools: [
+      { label: streaming ? 'Stop streaming' : 'Start streaming', shortcut: 'Mod+Shift+S', disabled: !streaming && !studio.armed.stream, run: () => toggleOutput('stream') },
+      { label: recording ? 'Stop recording' : 'Start recording', shortcut: 'Mod+Shift+R', disabled: !recording && !studio.armed.record, run: () => toggleOutput('record') },
+      { label: 'Virtual camera', checked: isOutputActive(outputs.virtualcam), run: () => toggleOutput('virtualcam') },
+    ],
+    'Wi-Fi Camera': [
+      { label: 'Copy camera link', disabled: !info, run: () => void copyCameraLink() },
+      { label: 'New pairing code', disabled: !info, run: () => void newPairingCode() },
+      { label: 'Trust the certificate…', disabled: !info, run: () => studio.openDialog({ kind: 'certificate' }) },
+      'separator',
+      { label: 'Disconnect phone', disabled: phoneStatus === 'waiting', run: disconnectPhone },
+    ],
+    Help: [{ label: 'Shortcuts and version', run: () => studio.openDialog({ kind: 'help' }) }],
+  };
+}
+
+export function MenuBar() {
+  const menus = useMenus();
+  const [open, setOpen] = useState<string | null>(null);
+  const isMac = window.streamlink.platform === 'darwin';
+  return (
+    <header className={cx('drag-region flex h-9 shrink-0 items-center gap-4 pr-3', isMac ? 'pl-20' : 'pr-36 pl-3')}>
+      <h1 className="font-semibold whitespace-nowrap">
+        StreamLink Live v1.0.0 <span className="font-normal text-muted">• Local Network Streamer</span>
+      </h1>
+      <nav aria-label="Main menu" className="no-drag flex">
+        {Object.entries(menus).map(([name, entries]) => (
+          <Menu
+            key={name}
+            label={name}
+            trigger={name}
+            entries={entries}
+            open={open === name}
+            onOpenChange={(next) => setOpen(next ? name : null)}
+            onHover={() => open && setOpen(name)}
+            triggerClass="h-6 rounded px-2 whitespace-nowrap text-muted hover:bg-raised hover:text-ink"
+          />
+        ))}
+      </nav>
+    </header>
+  );
+}

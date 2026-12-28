@@ -1,0 +1,41 @@
+import type { ReactNode } from 'react';
+import { useElapsed } from '../hooks/useElapsed';
+import { clock } from '../lib/format';
+import { useRuntimeStore } from '../store/useRuntimeStore';
+import { cx } from './ui';
+
+function Item({ label, alert, children }: { label: string; alert?: boolean; children: ReactNode }) {
+  return (
+    <span className={cx('whitespace-nowrap', alert && 'text-amber-300')}>
+      <span className={alert ? '' : 'text-muted'}>{label}</span> {children}
+    </span>
+  );
+}
+
+export function TelemetryBar() {
+  const { outputs, encoderCpu, cpu, renderFps, skippedFrames, phone } = useRuntimeStore();
+  const { stream, record } = outputs;
+  const main = stream.state === 'running' ? stream : record.state === 'running' ? record : null;
+  const live = useElapsed(stream.startedAt);
+  const recording = useElapsed(record.startedAt);
+  const dropped = stream.droppedFrames + record.droppedFrames + (main ? skippedFrames : 0);
+  const stats = phone.status === 'connected' ? phone.stats : null;
+  return (
+    <footer aria-label="Statistics" className="flex h-7 shrink-0 items-center gap-5 overflow-hidden border-t border-line bg-panel px-3 text-xs tabular-nums">
+      <Item label="LIVE:">{clock(live)}</Item>
+      <Item label="REC:">{clock(recording)}</Item>
+      <Item label="CPU:" alert={cpu > 90}>
+        {cpu.toFixed(0)}% (Encoder {encoderCpu.toFixed(0)}%)
+      </Item>
+      <Item label="FPS:">{(main?.fps || renderFps).toFixed(1)}</Item>
+      <Item label="Bitrate:">{Math.round(main?.bitrate ?? 0)} kbps</Item>
+      <Item label="Dropped Frames:" alert={dropped > 0}>
+        {dropped}
+      </Item>
+      <span className="flex-1" />
+      <Item label="Wi-Fi Cam:">
+        {stats?.height ? `${Math.min(stats.width, stats.height)}p @ ${stats.fps}fps (${stats.latencyMs ?? '–'} ms latency)` : 'Not connected'}
+      </Item>
+    </footer>
+  );
+}
