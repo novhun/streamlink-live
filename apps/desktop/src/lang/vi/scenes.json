@@ -10,5 +10,6 @@
   "duplicate": "Nhân bản",
   "muteScene": "Tắt tiếng cảnh",
   "unmuteScene": "Bật tiếng cảnh",
-  "actions": "Thao tác cảnh"
+  "actions": "Thao tác cảnh",
+  "addAsSource": "Thêm làm nguồn vào cảnh hiện tại"
 }

@@ -87,7 +87,7 @@ export type MenuCommand =
   | { type: 'open-recordings' }
   | { type: 'undo' }
   | { type: 'redo' }
-  | { type: 'add-source'; sourceType: 'display' | 'window' | 'wificam' | 'ipcam' | 'webcam' | 'image' | 'text' | 'browser' }
+  | { type: 'add-source'; sourceType: 'display' | 'window' | 'wificam' | 'ipcam' | 'webcam' | 'image' | 'text' | 'browser' | 'scene' }
   | { type: 'source-rename' }
   | { type: 'source-settings' }
   | { type: 'source-effects' }

@@ -72,6 +72,7 @@ export interface StudioState extends StudioConfig {
 
   selectSource(id: string | null): void;
   addSource(type: SourceType): void;
+  addSceneAsSource(sceneId: string): void;
   duplicateSource(id: string): void;
   removeSource(id: string): void;
   moveSource(id: string, offset: -1 | 1): void;
@@ -255,6 +256,18 @@ export const useStudioStore = create<StudioState>()(
         source.name = uniqueName(source.name, names);
         editSources((sources) => [source, ...sources]);
         set({ selectedSourceId: source.id, dialog: { kind: 'source', sourceId: source.id } });
+      },
+      addSceneAsSource: (targetSceneId) => {
+        const state = get();
+        const owner = editScene(state);
+        const target = state.scenes.find((scene) => scene.id === targetSceneId);
+        if (!owner || !target) return;
+        const names = owner.sources.map((source) => source.name);
+        const canvas = canvasSizeFor(state.settings.video.resolution);
+        const source = createSource('scene', { name: target.name, settings: { sceneId: target.id } }, canvas);
+        source.name = uniqueName(source.name, names);
+        editSources((sources) => [source, ...sources]);
+        set({ selectedSourceId: source.id });
       },
       duplicateSource: (id) => {
         const sources = editScene(get())?.sources ?? [];

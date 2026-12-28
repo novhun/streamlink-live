@@ -11,6 +11,7 @@ import {
   Image,
   Keyboard,
   Languages,
+  Layers,
   LayoutGrid,
   Maximize,
   Monitor,
@@ -136,6 +137,7 @@ export function Toolbar() {
           { label: tSrc('type_image'), icon: <Image size={14} />, run: () => studio.addSource('image') },
           { label: tSrc('type_text'), icon: <Type size={14} />, run: () => studio.addSource('text') },
           { label: tSrc('type_browser'), icon: <Globe size={14} />, run: () => studio.addSource('browser') },
+          { label: tSrc('type_scene'), icon: <Layers size={14} />, run: () => studio.addSource('scene') },
         ]}
       />
 

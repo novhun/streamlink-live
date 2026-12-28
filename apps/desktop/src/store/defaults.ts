@@ -54,6 +54,7 @@ export const SOURCE_NAMES: Record<SourceType, string> = {
   image: 'Logo Overlay',
   text: 'Text Overlay',
   browser: 'Browser Overlay',
+  scene: 'Scene',
 };
 
 export const STREAM_SERVERS = {
@@ -83,6 +84,7 @@ const DEFAULT_SETTINGS: { [T in SourceType]: () => SettingsByType[T] } = {
   image: () => ({ asset: null, fileName: '' }),
   text: () => ({ ...TEXT }),
   browser: () => ({ url: '', width: 1280, height: 720 }),
+  scene: () => ({ sceneId: null }),
 };
 
 export const newId = () => crypto.randomUUID();

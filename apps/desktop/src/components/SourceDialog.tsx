@@ -6,8 +6,9 @@ import { api } from '../lib/api';
 import { errorText } from '../lib/format';
 import { clamp } from '../lib/geometry';
 import { mediaKey, mediaManager } from '../lib/media';
+import { wouldCycleScene } from '../lib/sceneGraph';
 import { useRuntimeStore } from '../store/useRuntimeStore';
-import { useStudioStore } from '../store/useStudioStore';
+import { editSceneId, useStudioStore } from '../store/useStudioStore';
 import { MAX_PHONES, type Source, type SourceOf, type TextSettings } from '../types';
 import { IpCameraFields } from './IpCameraFields';
 import { Button, cx, Field, Modal, Switch } from './ui';
@@ -242,6 +243,48 @@ function PhoneFields({ source }: { source: SourceOf<'wificam'> }) {
   );
 }
 
+function SceneFields({ source }: { source: SourceOf<'scene'> }) {
+  const scenes = useStudioStore((state) => state.scenes);
+  const update = useStudioStore((state) => state.updateSource);
+  const ownerId =
+    scenes.find((scene) => scene.sources.some((item) => item.id === source.id))?.id ?? editSceneId(useStudioStore.getState());
+  const available = scenes.filter((scene) => !wouldCycleScene(scenes, ownerId, scene.id));
+  const missing = Boolean(source.settings.sceneId && !scenes.some((scene) => scene.id === source.settings.sceneId));
+
+  return (
+    <Field
+      label="Scene"
+      hint={
+        available.length === 0
+          ? 'Create another scene first to nest it here.'
+          : 'The selected scene renders live inside this source with transparency, transforms, and effects.'
+      }
+    >
+      {(id) => (
+        <select
+          id={id}
+          className="field"
+          value={source.settings.sceneId ?? ''}
+          onChange={(event) => {
+            const sceneId = event.target.value || null;
+            const picked = scenes.find((scene) => scene.id === sceneId);
+            const autoName = /^Scene( \d+)?$/.test(source.name) && picked ? picked.name : undefined;
+            update(source.id, { ...(autoName ? { name: autoName } : {}), settings: { sceneId } });
+          }}
+        >
+          <option value="">Choose a scene</option>
+          {missing && <option value={source.settings.sceneId ?? ''}>Deleted scene</option>}
+          {available.map((scene) => (
+            <option key={scene.id} value={scene.id}>
+              {scene.name} ({scene.sources.length} {scene.sources.length === 1 ? 'source' : 'sources'})
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
+  );
+}
+
 function SourceFields({ source }: { source: Source }) {
   switch (source.type) {
     case 'display':
@@ -259,6 +302,8 @@ function SourceFields({ source }: { source: Source }) {
       return <IpCameraFields source={source} />;
     case 'wificam':
       return <PhoneFields source={source} />;
+    case 'scene':
+      return <SceneFields source={source} />;
   }
 }
 

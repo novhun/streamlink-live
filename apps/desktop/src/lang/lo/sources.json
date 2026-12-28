@@ -31,5 +31,6 @@
   "type_webcam": "ກ້ອງເວັບແຄມ",
   "type_image": "ຮູບພາບ / ໂລໂກ້",
   "type_text": "ຂໍ້ຄວາມ",
-  "type_browser": "ເວັບບຣາວເຊີ"
+  "type_browser": "ເວັບບຣາວເຊີ",
+  "type_scene": "ສາກ (Scene)"
 }

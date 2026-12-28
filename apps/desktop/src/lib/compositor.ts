@@ -7,7 +7,25 @@ import { mediaManager, type Picture } from './media';
 import { renderText } from './text';
 import { Ticker } from './ticker';
 
+const MAX_NEST_DEPTH = 6;
 let sweepSurface: { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D } | null = null;
+const nestedPool: ({ canvas: HTMLCanvasElement; context: CanvasRenderingContext2D } | undefined)[] = [];
+
+function getNestedSurface(depth: number, size: Size): { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D } | null {
+  let surface = nestedPool[depth];
+  if (!surface) {
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d', { alpha: true });
+    if (!context) return null;
+    surface = { canvas, context };
+    nestedPool[depth] = surface;
+  }
+  if (surface.canvas.width !== size.width || surface.canvas.height !== size.height) {
+    surface.canvas.width = size.width;
+    surface.canvas.height = size.height;
+  }
+  return surface;
+}
 
 function getSweepSurface(width: number, height: number): { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D } | null {
   const w = Math.max(1, Math.ceil(width));
@@ -115,16 +133,50 @@ const FIT: Record<Source['type'], Fit> = {
   image: 'stretch',
   text: 'stretch',
   browser: 'stretch',
+  scene: 'stretch',
 };
 
-function pictureOf(source: Source): Picture | null {
-  if (source.type !== 'text') return mediaManager.pictureFor(source);
-  const canvas = renderText(source.settings);
-  return { image: canvas, width: canvas.width, height: canvas.height };
+function pictureOf(
+  source: Source,
+  scenes: readonly Scene[],
+  size: Size,
+  now: number,
+  visited: ReadonlySet<string>,
+  depth: number,
+): Picture | null {
+  if (source.type === 'text') {
+    const canvas = renderText(source.settings);
+    return { image: canvas, width: canvas.width, height: canvas.height };
+  }
+  if (source.type === 'scene') {
+    const targetId = source.settings.sceneId;
+    if (!targetId || depth >= MAX_NEST_DEPTH || visited.has(targetId)) return null;
+    const nested = scenes.find((item) => item.id === targetId);
+    if (!nested) return null;
+    const surface = getNestedSurface(depth, size);
+    if (!surface) return null;
+    surface.context.setTransform(1, 0, 0, 1, 0, 0);
+    surface.context.clearRect(0, 0, size.width, size.height);
+    const nextVisited = new Set(visited);
+    nextVisited.add(nested.id);
+    for (const child of nested.sources.toReversed()) {
+      if (child.visible) drawSource(surface.context, child, scenes, size, now, nextVisited, depth + 1);
+    }
+    return { image: surface.canvas, width: size.width, height: size.height };
+  }
+  return mediaManager.pictureFor(source);
 }
 
-function drawSource(context: CanvasRenderingContext2D, source: Source, now: number): void {
-  const picture = pictureOf(source);
+function drawSource(
+  context: CanvasRenderingContext2D,
+  source: Source,
+  scenes: readonly Scene[],
+  size: Size,
+  now: number,
+  visited: ReadonlySet<string>,
+  depth: number,
+): void {
+  const picture = pictureOf(source, scenes, size, now, visited, depth);
   const { transform, effects } = source;
   if (!picture || transform.opacity <= 0) return;
   const { source: from, target: to } = placeMedia(picture, transform, transform.crop, FIT[source.type]);
@@ -198,11 +250,13 @@ function drawSource(context: CanvasRenderingContext2D, source: Source, now: numb
   }
 }
 
-function drawScene(context: CanvasRenderingContext2D, scene: Scene | undefined, size: Size, now: number): void {
+function drawScene(context: CanvasRenderingContext2D, scene: Scene | undefined, scenes: readonly Scene[], size: Size, now: number): void {
   context.fillStyle = '#000';
   context.fillRect(0, 0, size.width, size.height);
-  for (const source of scene?.sources.toReversed() ?? []) {
-    if (source.visible) drawSource(context, source, now);
+  if (!scene) return;
+  const visited = new Set<string>([scene.id]);
+  for (const source of scene.sources.toReversed()) {
+    if (source.visible) drawSource(context, source, scenes, size, now, visited, 0);
   }
 }
 
@@ -245,10 +299,11 @@ class Compositor {
 
   /** Draws any scene into a small canvas, for the multiview. */
   drawThumbnail(context: CanvasRenderingContext2D, scene: Scene): void {
-    const size = canvasSizeFor(useStudioStore.getState().settings.video.resolution);
+    const state = useStudioStore.getState();
+    const size = canvasSizeFor(state.settings.video.resolution);
     const { width, height } = context.canvas;
     context.setTransform(width / size.width, 0, 0, height / size.height, 0, 0);
-    drawScene(context, scene, size, performance.now());
+    drawScene(context, scene, state.scenes, size, performance.now());
   }
 
   private tick(): void {
@@ -272,17 +327,17 @@ class Compositor {
     const { running } = state;
     const progress = running ? (now - running.startedAt) / running.duration : 1;
     if (running && progress < 1) {
-      drawScene(context, state.scenes.find((item) => item.id === running.fromSceneId), size, now);
-      drawScene(this.incoming.context, scene, size, now);
+      drawScene(context, state.scenes.find((item) => item.id === running.fromSceneId), state.scenes, size, now);
+      drawScene(this.incoming.context, scene, state.scenes, size, now);
       context.globalAlpha = Math.max(0, progress);
       context.drawImage(this.incoming.canvas, 0, 0);
       context.globalAlpha = 1;
     } else {
-      drawScene(context, scene, size, now);
+      drawScene(context, scene, state.scenes, size, now);
       if (running) state.finishTransition();
     }
     if (state.studioMode) {
-      drawScene(this.preview.context, state.scenes.find((item) => item.id === state.previewSceneId), size, now);
+      drawScene(this.preview.context, state.scenes.find((item) => item.id === state.previewSceneId), state.scenes, size, now);
     }
   }
 

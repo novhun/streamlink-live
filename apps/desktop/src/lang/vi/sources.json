@@ -31,5 +31,6 @@
   "type_webcam": "Webcam máy tính",
   "type_image": "Ảnh / Logo",
   "type_text": "Chữ hiển thị",
-  "type_browser": "Trình duyệt web"
+  "type_browser": "Trình duyệt web",
+  "type_scene": "Cảnh (Lồng nhau)"
 }

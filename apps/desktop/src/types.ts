@@ -1,4 +1,4 @@
-export type SourceType = 'display' | 'window' | 'wificam' | 'ipcam' | 'webcam' | 'image' | 'text' | 'browser';
+export type SourceType = 'display' | 'window' | 'wificam' | 'ipcam' | 'webcam' | 'image' | 'text' | 'browser' | 'scene';
 
 export interface Crop {
   left: number;
@@ -86,6 +86,10 @@ export interface BrowserSettings {
   height: number;
 }
 
+export interface SceneSourceSettings {
+  sceneId: string | null;
+}
+
 export interface SettingsByType {
   display: CaptureSettings;
   window: CaptureSettings;
@@ -95,6 +99,7 @@ export interface SettingsByType {
   image: ImageSettings;
   text: TextSettings;
   browser: BrowserSettings;
+  scene: SceneSourceSettings;
 }
 
 interface SourceBase {

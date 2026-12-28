@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { LOCALES, translate, type LangNamespace } from '../src/lang/core';
+import { wouldCycleScene } from '../src/lib/sceneGraph';
 import { resolveTheme } from '../src/lib/theme';
+import type { Scene } from '../src/types';
 
 const NAMESPACES: LangNamespace[] = [
   'common',
@@ -47,5 +49,22 @@ describe('theme modes', () => {
     expect(resolveTheme('glass', false)).toBe('glass');
     expect(resolveTheme('system', true)).toBe('dark');
     expect(resolveTheme('system', false)).toBe('light');
+  });
+});
+
+describe('nested scene cycle detection', () => {
+  it('blocks self-nesting and indirect cycles while allowing valid nested scenes', () => {
+    const scenes = [
+      { id: 'a', name: 'A', muted: false, sources: [{ id: 's1', type: 'scene', settings: { sceneId: 'b' } }] },
+      { id: 'b', name: 'B', muted: false, sources: [{ id: 's2', type: 'scene', settings: { sceneId: 'c' } }] },
+      { id: 'c', name: 'C', muted: false, sources: [] },
+      { id: 'd', name: 'D', muted: false, sources: [] },
+    ] as unknown as Scene[];
+
+    expect(wouldCycleScene(scenes, 'a', 'a')).toBe(true);
+    expect(wouldCycleScene(scenes, 'c', 'a')).toBe(true);
+    expect(wouldCycleScene(scenes, 'b', 'a')).toBe(true);
+    expect(wouldCycleScene(scenes, 'a', 'd')).toBe(false);
+    expect(wouldCycleScene(scenes, 'c', 'd')).toBe(false);
   });
 });

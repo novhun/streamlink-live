@@ -31,5 +31,6 @@
   "type_webcam": "កាមេរ៉ាវែបខេម",
   "type_image": "រូបភាព / ឡូហ្គោ",
   "type_text": "អក្សរត្រួតលើ",
-  "type_browser": "ទំព័រវេបសាយ"
+  "type_browser": "ទំព័រវេបសាយ",
+  "type_scene": "ឈុតឆាក (Scene)"
 }

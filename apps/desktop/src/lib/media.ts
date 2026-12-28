@@ -40,11 +40,13 @@ export function mediaKey(source: Source): string | null {
     case 'wificam':
       return `phone:${source.settings.slot}`;
     case 'text':
+    case 'scene':
       return null;
   }
 }
 
 export function needsSetup(source: Source): boolean {
+  if (source.type === 'scene') return !source.settings.sceneId;
   return source.type !== 'text' && mediaKey(source) === null;
 }
 

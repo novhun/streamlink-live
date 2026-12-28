@@ -31,5 +31,6 @@
   "type_webcam": "Local Webcam",
   "type_image": "Logo Overlay",
   "type_text": "Text Overlay",
-  "type_browser": "Browser Overlay"
+  "type_browser": "Browser Overlay",
+  "type_scene": "Scene (Nested)"
 }

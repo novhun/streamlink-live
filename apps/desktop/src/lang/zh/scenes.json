@@ -10,5 +10,6 @@
   "duplicate": "复制",
   "muteScene": "静音场景",
   "unmuteScene": "取消静音场景",
-  "actions": "场景操作"
+  "actions": "场景操作",
+  "addAsSource": "作为来源添加到当前场景"
 }

@@ -33,6 +33,11 @@ interface Drag {
 
 function placeholderText(source: Source): string | null {
   if (needsSetup(source)) return `${source.name}: double-click to set up`;
+  if (source.type === 'scene') {
+    const exists = useStudioStore.getState().scenes.some((scene) => scene.id === source.settings.sceneId);
+    if (!exists) return `${source.name}: scene was deleted — double-click to choose another`;
+    return null;
+  }
   const { phones, media } = useRuntimeStore.getState();
   if (source.type === 'wificam' && !phones[source.settings.slot]?.stream) return `Camera ${source.settings.slot}: scan the QR code with a phone`;
   if (source.type === 'ipcam') {

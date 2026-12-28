@@ -64,6 +64,7 @@ const SOURCE_ITEMS: { type: Extract<MenuCommand, { type: 'add-source' }>['source
   { type: 'image', label: 'Logo Overlay', icon: 'NSColorPanel' },
   { type: 'text', label: 'Text Overlay', icon: 'NSFontPanel' },
   { type: 'browser', label: 'Browser Overlay', icon: 'NSNetwork' },
+  { type: 'scene', label: 'Scene (Nested)', icon: 'NSListViewTemplate' },
 ];
 
 export function buildNativeMenu(

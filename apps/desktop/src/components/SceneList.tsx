@@ -1,6 +1,7 @@
-import { Copy, Pencil, Plus, Trash2, Volume2, VolumeX } from 'lucide-react';
+import { Copy, Layers, Pencil, Plus, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '../lang';
+import { wouldCycleScene } from '../lib/sceneGraph';
 import { editSceneId, useStudioStore } from '../store/useStudioStore';
 import { ContextMenu } from './Menu';
 import { cx, IconButton, Panel } from './ui';
@@ -60,7 +61,6 @@ export function SceneList() {
                 onDoubleClick={() => state.startRenaming(scene.id)}
                 onContextMenu={(event) => {
                   event.preventDefault();
-                  state.selectScene(scene.id);
                   setMenu({ sceneId: scene.id, x: event.clientX, y: event.clientY });
                 }}
               >
@@ -81,6 +81,12 @@ export function SceneList() {
             ? [
                 { label: t('rename'), icon: <Pencil size={14} />, run: () => state.startRenaming(target.id) },
                 { label: t('duplicate'), icon: <Copy size={14} />, run: () => state.duplicateScene(target.id) },
+                {
+                  label: t('addAsSource'),
+                  icon: <Layers size={14} />,
+                  disabled: wouldCycleScene(state.scenes, editing, target.id),
+                  run: () => state.addSceneAsSource(target.id),
+                },
                 {
                   label: target.muted ? t('unmuteScene') : t('muteScene'),
                   icon: target.muted ? <Volume2 size={14} /> : <VolumeX size={14} />,

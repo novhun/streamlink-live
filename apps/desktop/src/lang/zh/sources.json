@@ -31,5 +31,6 @@
   "type_webcam": "本地摄像头",
   "type_image": "图片 / Logo 叠加",
   "type_text": "文字叠加",
-  "type_browser": "浏览器叠加"
+  "type_browser": "浏览器叠加",
+  "type_scene": "嵌套场景"
 }

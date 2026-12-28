@@ -10,5 +10,6 @@
   "duplicate": "Duplicate",
   "muteScene": "Mute scene",
   "unmuteScene": "Unmute scene",
-  "actions": "Scene actions"
+  "actions": "Scene actions",
+  "addAsSource": "Add to current scene as source"
 }
