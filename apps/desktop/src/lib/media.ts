@@ -1,8 +1,8 @@
 import type { CaptureTarget } from '../../electron/shared';
 import { useRuntimeStore } from '../store/useRuntimeStore';
 import { useStudioStore } from '../store/useStudioStore';
-import type { CaptureSettings, Scene, Source } from '../types';
-import { api } from './api';
+import type { CaptureSettings, IpCameraSettings, Scene, Source } from '../types';
+import { api, openSocket } from './api';
 import { errorText } from './format';
 
 export interface Picture {
@@ -33,8 +33,12 @@ export function mediaKey(source: Source): string | null {
       const { url, width, height } = source.settings;
       return url ? `browser:${width}x${height}:${url}` : null;
     }
+    case 'ipcam': {
+      const { url, username, password } = source.settings;
+      return url ? `ipcam:${JSON.stringify([url, username, password])}` : null;
+    }
     case 'wificam':
-      return 'phone';
+      return `phone:${source.settings.slot}`;
     case 'text':
       return null;
   }
@@ -70,7 +74,7 @@ function findTarget(targets: CaptureTarget[], kind: 'display' | 'window', wanted
 class MediaManager {
   private readonly entries = new Map<string, Entry>();
   private readonly browserPictures = new Map<string, HTMLCanvasElement>();
-  private phoneVideo: HTMLVideoElement | null = null;
+  private readonly phoneVideos = new Map<number, HTMLVideoElement>();
 
   start(): void {
     window.streamlink.onBrowserFrame(({ id, width, height, data }) => {
@@ -95,13 +99,18 @@ class MediaManager {
     useStudioStore.subscribe((state) => state.scenes, (scenes) => this.reconcile(scenes), { fireImmediately: true });
   }
 
-  setPhoneStream(stream: MediaStream | null): void {
-    if (this.phoneVideo) this.phoneVideo.srcObject = null;
-    this.phoneVideo = stream ? videoFor(stream) : null;
+  setPhoneStream(slot: number, stream: MediaStream | null): void {
+    const previous = this.phoneVideos.get(slot);
+    if (previous) previous.srcObject = null;
+    if (stream) this.phoneVideos.set(slot, videoFor(stream));
+    else this.phoneVideos.delete(slot);
   }
 
   pictureFor(source: Source): Picture | null {
-    if (source.type === 'wificam') return this.phoneVideo && videoPicture(this.phoneVideo);
+    if (source.type === 'wificam') {
+      const video = this.phoneVideos.get(source.settings.slot);
+      return video ? videoPicture(video) : null;
+    }
     const key = mediaKey(source);
     return key ? (this.entries.get(key)?.picture() ?? null) : null;
   }
@@ -122,7 +131,7 @@ class MediaManager {
     const wanted = new Map<string, Source>();
     for (const source of scenes.flatMap((scene) => scene.sources)) {
       const key = mediaKey(source);
-      if (key && key !== 'phone') wanted.set(key, source);
+      if (key && source.type !== 'wificam') wanted.set(key, source);
     }
     for (const [key, entry] of [...this.entries]) if (!wanted.has(key)) this.dispose(entry);
     for (const [key, source] of wanted) {
@@ -155,6 +164,8 @@ class MediaManager {
         });
         return this.attachStream(entry, stream, 'The webcam was unplugged.');
       }
+      case 'ipcam':
+        return this.openIpCamera(entry, source.settings);
       case 'image': {
         const bitmap = await createImageBitmap(await api.image(source.settings.asset ?? ''));
         if (entry.disposed) return bitmap.close();
@@ -190,6 +201,56 @@ class MediaManager {
     } as unknown as MediaTrackConstraints;
     const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video });
     this.attachStream(entry, stream, kind === 'window' ? 'The captured window was closed.' : 'The display capture stopped.');
+  }
+
+  /** The backend sends each frame as a JPEG, and reconnects to the camera by itself. */
+  private openIpCamera(entry: Entry, settings: IpCameraSettings): void {
+    let socket: WebSocket | null = null;
+    let current: ImageBitmap | null = null;
+    let decoding = false;
+    let timer = 0;
+    const show = (next: ImageBitmap | null) => {
+      current?.close();
+      current = next;
+    };
+    const decode = async (data: ArrayBuffer) => {
+      // Skip frames that arrive while one is decoded, so that the picture never falls behind.
+      if (decoding) return;
+      decoding = true;
+      try {
+        const bitmap = await createImageBitmap(new Blob([data], { type: 'image/jpeg' }));
+        if (entry.disposed) return bitmap.close();
+        show(bitmap);
+        this.ready(entry.key, bitmap.width, bitmap.height);
+      } catch {
+        // A damaged frame. The next one replaces it.
+      } finally {
+        decoding = false;
+      }
+    };
+    const connect = () => {
+      socket = openSocket('/ws/camera');
+      socket.binaryType = 'arraybuffer';
+      let final = false;
+      socket.onopen = () => socket?.send(JSON.stringify(settings));
+      socket.onmessage = ({ data }: MessageEvent<ArrayBuffer | string>) => {
+        if (typeof data !== 'string') return void decode(data);
+        const { type, message } = JSON.parse(data) as { type: 'error' | 'invalid'; message: string };
+        final = type === 'invalid';
+        show(null);
+        useRuntimeStore.getState().setMedia(entry.key, { state: 'error', message });
+      };
+      socket.onclose = () => {
+        if (!entry.disposed && !final) timer = window.setTimeout(connect, 1500);
+      };
+    };
+    entry.picture = () => current && { image: current, width: current.width, height: current.height };
+    entry.cleanup.push(() => {
+      clearTimeout(timer);
+      socket?.close();
+      show(null);
+    });
+    connect();
   }
 
   private attachStream(entry: Entry, stream: MediaStream, endedMessage: string): void {

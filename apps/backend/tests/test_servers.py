@@ -150,15 +150,14 @@ def test_signaling_relay(studio, both):
         with both.websocket_connect("/lan/ws/signaling") as phone:
             phone.send_json(join(code))
             assert phone.receive_json()["desktopOnline"] is True
-            assert desktop.receive_json() == {"type": "peer-joined", "deviceName": "Pixel"}
+            assert desktop.receive_json() == {"type": "peer-joined", "slot": 1, "deviceName": "Pixel"}
             phone.send_json({"type": "offer", "sdp": "x"})
-            assert desktop.receive_json() == {"type": "offer", "sdp": "x"}
-            desktop.send_json({"type": "answer", "sdp": "y"})
-            assert phone.receive_json() == {"type": "answer", "sdp": "y"}
-            assert both.post("/lan/signal/join", json=join(code, "b")).json()["reason"] == "busy"
-            desktop.send_json({"type": "disconnect"})
+            assert desktop.receive_json() == {"type": "offer", "sdp": "x", "slot": 1}
+            desktop.send_json({"type": "answer", "sdp": "y", "slot": 1})
+            assert phone.receive_json() == {"type": "answer", "sdp": "y", "slot": 1}
+            desktop.send_json({"type": "disconnect", "slot": 1})
             assert phone.receive_json() == {"type": "disconnect"}
-        assert desktop.receive_json() == {"type": "peer-left"}
+        assert desktop.receive_json() == {"type": "peer-left", "slot": 1}
 
 
 def test_signaling_by_polling(studio, both):
@@ -167,10 +166,10 @@ def test_signaling_by_polling(studio, both):
         desktop.receive_json()
         both.post("/lan/signal/send", headers=session, json={"type": "ice", "candidate": 1})
         assert desktop.receive_json()["candidate"] == 1
-        desktop.send_json({"type": "answer", "sdp": "y"})
-        assert both.get("/lan/signal/poll", headers=session).json() == {"messages": [{"type": "answer", "sdp": "y"}], "connected": True}
-        desktop.send_json({"type": "disconnect"})
-        assert desktop.receive_json() == {"type": "peer-left"}
+        desktop.send_json({"type": "answer", "sdp": "y", "slot": 1})
+        assert both.get("/lan/signal/poll", headers=session).json() == {"messages": [{"type": "answer", "sdp": "y", "slot": 1}], "connected": True}
+        desktop.send_json({"type": "disconnect", "slot": 1})
+        assert desktop.receive_json() == {"type": "peer-left", "slot": 1}
         # The phone was between two polls. It must still learn why it was dropped.
         assert both.get("/lan/signal/poll", headers=session).json() == {"messages": [{"type": "disconnect"}], "connected": False}
         assert both.get("/lan/signal/poll", headers=session).json() == {"messages": [], "connected": False}
@@ -183,3 +182,25 @@ def test_wrong_codes_lock_out(studio):
         reasons = [lan.post("/signal/join", json=join(wrong)).json()["reason"] for _ in range(11)]
         assert reasons[0] == "bad-code" and reasons[-1] == "locked"
         assert lan.post("/signal/join", json=join(studio.hub.code)).json()["reason"] == "locked"
+
+
+def test_four_phones_keep_their_numbers(studio, both):
+    def connect(device):
+        return both.post("/lan/signal/join", json=join(studio.hub.code, device)).json()
+
+    with both.websocket_connect("/ws/signaling?token=test-token") as desktop:
+        phones = {device: connect(device) for device in "abcd"}
+        assert [phone["slot"] for phone in phones.values()] == [1, 2, 3, 4]
+        assert [desktop.receive_json()["slot"] for _ in range(4)] == [1, 2, 3, 4]
+        assert connect("e")["reason"] == "busy"
+
+        # Messages reach only the phone they are for.
+        desktop.send_json({"type": "answer", "sdp": "for c", "slot": 3})
+        session = {"X-Session": phones["c"]["session"]}
+        assert both.get("/lan/signal/poll", headers=session).json()["messages"][0]["sdp"] == "for c"
+        assert studio.hub.phones[2].outbox.empty()
+
+        both.post("/lan/signal/send", headers={"X-Session": phones["b"]["session"]}, json={"type": "bye"})
+        assert desktop.receive_json() == {"type": "peer-left", "slot": 2}
+        assert connect("b")["slot"] == 2
+        assert connect("a")["slot"] == 1

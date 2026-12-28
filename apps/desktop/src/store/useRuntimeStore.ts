@@ -12,7 +12,7 @@ export interface PhoneStats {
 }
 
 export interface PhoneState {
-  status: 'waiting' | 'connecting' | 'connected' | 'reconnecting';
+  status: 'connecting' | 'connected' | 'reconnecting';
   deviceName: string;
   stream: MediaStream | null;
   stats: PhoneStats | null;
@@ -44,12 +44,14 @@ interface RuntimeState {
   outputs: Record<OutputKind, OutputView>;
   /** Frames that the canvas skipped since the last output started. */
   skippedFrames: number;
-  phone: PhoneState;
+  /** Connected phones by camera number. */
+  phones: Partial<Record<number, PhoneState>>;
   media: Record<string, MediaStatus>;
   channels: Record<ChannelId, ChannelStatus>;
   toasts: Toast[];
   setOutput(kind: OutputKind, patch: Partial<OutputView>): void;
-  setPhone(patch: Partial<PhoneState>): void;
+  /** Null removes the phone. */
+  setPhone(slot: number, patch: Partial<PhoneState> | null): void;
   setMedia(key: string, status: MediaStatus | null): void;
   setChannelStatus(id: ChannelId, status: ChannelStatus): void;
   notify(tone: Toast['tone'], text: string, action?: Toast['action']): void;
@@ -61,7 +63,7 @@ const idle: OutputView = {
   droppedFrames: 0, time: 0, speed: 0, startedAt: null, reconnecting: false,
 };
 
-export const NO_PHONE: PhoneState = { status: 'waiting', deviceName: '', stream: null, stats: null, micOn: true };
+const NEW_PHONE: PhoneState = { status: 'connecting', deviceName: '', stream: null, stats: null, micOn: true };
 
 let toastId = 0;
 
@@ -73,13 +75,19 @@ export const useRuntimeStore = create<RuntimeState>()((set, get) => ({
   renderFps: 0,
   outputs: { record: idle, stream: idle, virtualcam: idle },
   skippedFrames: 0,
-  phone: NO_PHONE,
+  phones: {},
   media: {},
   channels: { desktop: { state: 'off' }, mic: { state: 'off' }, phone: { state: 'off' } },
   toasts: [],
 
   setOutput: (kind, patch) => set((state) => ({ outputs: { ...state.outputs, [kind]: { ...state.outputs[kind], ...patch } } })),
-  setPhone: (patch) => set((state) => ({ phone: { ...state.phone, ...patch } })),
+  setPhone: (slot, patch) =>
+    set((state) => {
+      const phones = { ...state.phones };
+      if (patch) phones[slot] = { ...(phones[slot] ?? NEW_PHONE), ...patch };
+      else delete phones[slot];
+      return { phones };
+    }),
   setMedia: (key, status) =>
     set((state) => {
       const media = { ...state.media };
@@ -96,6 +104,10 @@ export const useRuntimeStore = create<RuntimeState>()((set, get) => ({
   },
   dismiss: (id) => set((state) => ({ toasts: state.toasts.filter((toast) => toast.id !== id) })),
 }));
+
+/** Phones in the order of their numbers. */
+export const phoneList = (phones: RuntimeState['phones']): [slot: number, phone: PhoneState][] =>
+  Object.entries(phones).flatMap(([slot, phone]) => (phone ? [[Number(slot), phone]] : []));
 
 export const isOutputActive = (output: OutputView) =>
   output.reconnecting || output.state === 'starting' || output.state === 'running' || output.state === 'stopping';

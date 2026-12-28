@@ -1,6 +1,18 @@
 import { layoutText } from '../lib/text';
 import { CANVAS_HEIGHT, CANVAS_WIDTH, NO_CROP, type Rect } from '../lib/geometry';
-import type { AudioChannel, ChannelId, Scene, SettingsByType, Source, SourceType, StudioSettings, TextSettings, Transform, TransitionType } from '../types';
+import {
+  type AudioChannel,
+  type ChannelId,
+  isCamera,
+  type Scene,
+  type SettingsByType,
+  type Source,
+  type SourceType,
+  type StudioSettings,
+  type TextSettings,
+  type Transform,
+  type TransitionType,
+} from '../types';
 
 export interface StudioConfig {
   version: 1;
@@ -11,6 +23,8 @@ export interface StudioConfig {
   transition: { type: TransitionType; duration: number };
   armed: { stream: boolean; record: boolean };
   safeAreas: boolean;
+  /** Shows all scenes live, below the programme. */
+  multiview: boolean;
   settings: StudioSettings;
 }
 
@@ -21,6 +35,7 @@ export const SOURCE_NAMES: Record<SourceType, string> = {
   display: 'Display Capture',
   window: 'Window Capture',
   wificam: 'Wi-Fi Camera (Phone)',
+  ipcam: 'Network Camera',
   webcam: 'Local Webcam',
   image: 'Logo Overlay',
   text: 'Text Overlay',
@@ -48,7 +63,8 @@ const TEXT: TextSettings = {
 const DEFAULT_SETTINGS: { [T in SourceType]: () => SettingsByType[T] } = {
   display: () => ({ targetId: null, displayId: '', targetName: '' }),
   window: () => ({ targetId: null, displayId: '', targetName: '' }),
-  wificam: () => ({}),
+  wificam: () => ({ slot: 1 }),
+  ipcam: () => ({ url: '', username: '', password: '' }),
   webcam: () => ({ deviceId: null, deviceName: '' }),
   image: () => ({ asset: null, fileName: '' }),
   text: () => ({ ...TEXT }),
@@ -72,7 +88,7 @@ export function createSource(type: SourceType, overrides: Partial<Source> = {}):
   const transform =
     type === 'text'
       ? textTransform(settings as TextSettings)
-      : type === 'wificam' || type === 'webcam'
+      : isCamera(type)
         ? transformFor(PIP, { radius: 16 })
         : type === 'image'
           ? transformFor({ x: 60, y: 60, width: 320, height: 180 })
@@ -129,6 +145,7 @@ export function defaultConfig(): StudioConfig {
     transition: { type: 'fade', duration: 300 },
     armed: { stream: true, record: true },
     safeAreas: false,
+    multiview: false,
     settings: {
       stream: { service: 'youtube', server: STREAM_SERVERS.youtube, key: '' },
       video: { resolution: '1920x1080', fps: 60, bitrate: 6000, encoder: 'auto' },
@@ -173,6 +190,7 @@ export function restoreConfig(saved: unknown): StudioConfig {
     transition: { ...base.transition, ...data.transition },
     armed: { ...base.armed, ...data.armed },
     safeAreas: Boolean(data.safeAreas),
+    multiview: Boolean(data.multiview),
     settings: {
       stream: { ...base.settings.stream, ...settings?.stream },
       video: { ...base.settings.video, ...settings?.video },

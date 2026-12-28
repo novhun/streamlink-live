@@ -1,4 +1,4 @@
-import { AppWindow, ArrowDown, ArrowUp, Camera, Eye, EyeOff, Globe, Image, Lock, type LucideIcon, Minus, Monitor, Plus, Settings, Smartphone, TriangleAlert, Type, Unlock } from 'lucide-react';
+import { AppWindow, ArrowDown, ArrowUp, Camera, Cctv, Eye, EyeOff, Globe, Image, Lock, type LucideIcon, Minus, Monitor, Plus, Settings, Smartphone, TriangleAlert, Type, Unlock } from 'lucide-react';
 import { mediaKey, needsSetup } from '../lib/media';
 import { SOURCE_NAMES } from '../store/defaults';
 import { useRuntimeStore } from '../store/useRuntimeStore';
@@ -11,6 +11,7 @@ const ICONS: Record<SourceType, LucideIcon> = {
   display: Monitor,
   window: AppWindow,
   wificam: Smartphone,
+  ipcam: Cctv,
   webcam: Camera,
   image: Image,
   text: Type,
@@ -19,8 +20,9 @@ const ICONS: Record<SourceType, LucideIcon> = {
 
 function SourceRow({ source }: { source: Source }) {
   const { selectedSourceId, selectSource, toggleLocked, toggleVisible, openDialog } = useStudioStore();
-  const phoneLive = useRuntimeStore((state) => state.phone.status === 'connected');
   const status = useRuntimeStore((state) => state.media[mediaKey(source) ?? '']);
+  const phoneLive = useRuntimeStore((state) => source.type === 'wificam' && state.phones[source.settings.slot]?.status === 'connected');
+  const live = phoneLive || (source.type === 'ipcam' && status?.state === 'ready');
   const Icon = ICONS[source.type];
   const selected = source.id === selectedSourceId;
   const problem = needsSetup(source) ? 'Not set up yet. Double-click to choose.' : status?.state === 'error' ? status.message : null;
@@ -37,7 +39,7 @@ function SourceRow({ source }: { source: Source }) {
         <span className="truncate" title={source.name}>
           {source.name}
         </span>
-        {source.type === 'wificam' && phoneLive && <span role="img" aria-label="Phone connected" className="size-2 shrink-0 rounded-full bg-good" />}
+        {live && <span role="img" aria-label="Camera connected" className="size-2 shrink-0 rounded-full bg-good" />}
         {problem && (
           <span role="img" aria-label={problem} title={problem} className="shrink-0 text-warn">
             <TriangleAlert size={13} />

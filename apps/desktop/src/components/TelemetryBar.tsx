@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useElapsed } from '../hooks/useElapsed';
 import { clock } from '../lib/format';
-import { useRuntimeStore } from '../store/useRuntimeStore';
+import { phoneList, useRuntimeStore } from '../store/useRuntimeStore';
 import { cx } from './ui';
 
 function Item({ label, alert, children }: { label: string; alert?: boolean; children: ReactNode }) {
@@ -13,13 +13,15 @@ function Item({ label, alert, children }: { label: string; alert?: boolean; chil
 }
 
 export function TelemetryBar() {
-  const { outputs, encoderCpu, cpu, renderFps, skippedFrames, phone } = useRuntimeStore();
+  const { outputs, encoderCpu, cpu, renderFps, skippedFrames, phones } = useRuntimeStore();
   const { stream, record } = outputs;
   const main = stream.state === 'running' ? stream : record.state === 'running' ? record : null;
   const live = useElapsed(stream.startedAt);
   const recording = useElapsed(record.startedAt);
   const dropped = stream.droppedFrames + record.droppedFrames + (main ? skippedFrames : 0);
-  const stats = phone.status === 'connected' ? phone.stats : null;
+  const connected = phoneList(phones).filter(([, phone]) => phone.status === 'connected');
+  const stats = connected[0]?.[1].stats;
+  const more = connected.length > 1 ? ` + ${connected.length - 1} more` : '';
   return (
     <footer aria-label="Statistics" className="flex h-7 shrink-0 items-center gap-5 overflow-hidden border-t border-line bg-panel px-3 text-xs tabular-nums">
       <Item label="LIVE:">{clock(live)}</Item>
@@ -34,7 +36,7 @@ export function TelemetryBar() {
       </Item>
       <span className="flex-1" />
       <Item label="Wi-Fi Cam:">
-        {stats?.height ? `${Math.min(stats.width, stats.height)}p @ ${stats.fps}fps (${stats.latencyMs ?? '–'} ms latency)` : 'Not connected'}
+        {stats?.height ? `${Math.min(stats.width, stats.height)}p @ ${stats.fps}fps (${stats.latencyMs ?? '–'} ms latency)${more}` : 'Not connected'}
       </Item>
     </footer>
   );

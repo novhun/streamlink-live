@@ -22,6 +22,7 @@ class AudioEngine {
   private readonly master = this.context.createGain();
   private readonly output = this.context.createMediaStreamDestination();
   private readonly strips: Record<ChannelId, Strip>;
+  private readonly phones = new Map<number, MediaStreamAudioSourceNode>();
   private loopback: { resolve: (stream: MediaStream) => void; reject: (error: unknown) => void } | null = null;
 
   constructor() {
@@ -70,16 +71,22 @@ class AudioEngine {
     return track;
   }
 
-  setPhoneStream(stream: MediaStream | null): void {
-    const usable = stream && stream.getAudioTracks().length > 0 ? stream : null;
-    this.connect('phone', usable);
-    useRuntimeStore.getState().setChannelStatus('phone', { state: usable ? 'ready' : 'off' });
+  /** All phones share one mixer channel. */
+  setPhoneStream(slot: number, stream: MediaStream | null): void {
+    this.phones.get(slot)?.disconnect();
+    this.phones.delete(slot);
+    if (stream && stream.getAudioTracks().length > 0) {
+      const input = this.context.createMediaStreamSource(stream);
+      input.connect(this.strips.phone.gain);
+      this.phones.set(slot, input);
+    }
+    useRuntimeStore.getState().setChannelStatus('phone', { state: this.phones.size > 0 ? 'ready' : 'off' });
   }
 
   /** The highest sample of the last 43 ms, in dB. */
   peak(id: ChannelId): number {
     const { analyser, samples, input } = this.strips[id];
-    if (!input) return -60;
+    if (!input && !(id === 'phone' && this.phones.size > 0)) return -60;
     analyser.getFloatTimeDomainData(samples);
     let highest = 0;
     for (const sample of samples) highest = Math.max(highest, Math.abs(sample));
@@ -99,10 +106,10 @@ class AudioEngine {
     this.ramp(this.strips[id].gain.gain, muted ? 0 : dbToGain(volumeDb));
   }
 
-  private connect(id: ChannelId, stream: MediaStream | null): void {
+  private connect(id: 'desktop' | 'mic', stream: MediaStream | null): void {
     const strip = this.strips[id];
     strip.input?.disconnect();
-    if (id !== 'phone') strip.stream?.getTracks().forEach((track) => track.stop());
+    strip.stream?.getTracks().forEach((track) => track.stop());
     strip.stream = stream;
     strip.input = stream ? this.context.createMediaStreamSource(stream) : null;
     strip.input?.connect(strip.gain);

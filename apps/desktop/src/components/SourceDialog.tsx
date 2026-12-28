@@ -8,7 +8,8 @@ import { clamp } from '../lib/geometry';
 import { mediaKey, mediaManager } from '../lib/media';
 import { useRuntimeStore } from '../store/useRuntimeStore';
 import { useStudioStore } from '../store/useStudioStore';
-import type { Source, SourceOf, TextSettings } from '../types';
+import { MAX_PHONES, type Source, type SourceOf, type TextSettings } from '../types';
+import { IpCameraFields } from './IpCameraFields';
 import { Button, cx, Field, Modal, Switch } from './ui';
 
 const FONTS = [
@@ -223,6 +224,24 @@ function BrowserFields({ source }: { source: SourceOf<'browser'> }) {
   );
 }
 
+function PhoneFields({ source }: { source: SourceOf<'wificam'> }) {
+  const update = useStudioStore((state) => state.updateSource);
+  const phones = useRuntimeStore((state) => state.phones);
+  return (
+    <Field label="Phone" hint="Phones get their number in the order that they scan the QR code. Choose the size, frame rate and lens on the phone.">
+      {(id) => (
+        <select id={id} className="field" value={source.settings.slot} onChange={(event) => update(source.id, { settings: { slot: Number(event.target.value) } })}>
+          {Array.from({ length: MAX_PHONES }, (_, index) => index + 1).map((slot) => (
+            <option key={slot} value={slot}>
+              Camera {slot}: {phones[slot]?.deviceName ?? 'not connected'}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
+  );
+}
+
 function SourceFields({ source }: { source: Source }) {
   switch (source.type) {
     case 'display':
@@ -236,8 +255,10 @@ function SourceFields({ source }: { source: Source }) {
       return <TextFields source={source} />;
     case 'browser':
       return <BrowserFields source={source} />;
+    case 'ipcam':
+      return <IpCameraFields source={source} />;
     case 'wificam':
-      return <p className="text-muted">Scan the QR code in the Wi-Fi Camera panel with your phone. Choose the size, frame rate and lens on the phone.</p>;
+      return <PhoneFields source={source} />;
   }
 }
 

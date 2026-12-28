@@ -13,6 +13,8 @@ export const SHORTCUTS: [keys: string, action: string][] = [
   ['Mod+Shift+S', 'Start or stop streaming'],
   ['Mod+Shift+R', 'Start or stop recording'],
   ['Mod+Enter', 'Studio mode: send the preview live'],
+  ['Mod+Shift+M', 'Show or hide the multiview'],
+  ['1 to 9', 'Go to a scene by its place in the list'],
   ['Mod+Z', 'Undo'],
   ['Mod+Shift+Z', 'Redo'],
   ['Mod+D', 'Duplicate the selected source'],
@@ -40,8 +42,14 @@ function handle(event: KeyboardEvent): boolean {
     else if (key === ',') state.openDialog({ kind: 'settings' });
     else if (key === 's' && event.shiftKey) toggleOutput('stream');
     else if (key === 'r' && event.shiftKey) toggleOutput('record');
+    else if (key === 'm' && event.shiftKey) state.toggleMultiview();
     else if (key === 'enter' && state.studioMode) state.takePreview(state.transition.type);
     else return false;
+    return true;
+  }
+  const scene = /^[1-9]$/.test(event.key) ? state.scenes[Number(event.key) - 1] : undefined;
+  if (scene) {
+    state.selectScene(scene.id);
     return true;
   }
   if (!source || (event.target instanceof HTMLElement && event.target.matches('input, [role=menuitem]'))) return false;

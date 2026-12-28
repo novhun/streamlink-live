@@ -104,6 +104,7 @@ const state = {
   stream: null,
   pc: null,
   offerId: null,
+  slot: 1,
   transport: null,
   attempt: 0,
   retryTimer: 0,
@@ -295,12 +296,13 @@ async function connect() {
   if (!reply) return retry();
   if (reply.type === 'error') return refused(reply.reason);
   store.set('code', state.code);
+  state.slot = reply.slot;
   if (reply.desktopOnline) await offer().catch(retry);
   else setStatus('wait', 'Waiting for the studio');
 }
 
 function refused(reason) {
-  if (reason === 'busy') { setStatus('wait', 'Another phone is live'); return retry(true); }
+  if (reason === 'busy') { setStatus('wait', 'All camera slots are in use'); return retry(true); }
   stop();
   setStatus('error', 'Not paired');
   if (reason === 'locked') showCover('Too many wrong codes', 'Wait a minute, then enter the code shown in StreamLink Live.', { button: 'Connect', askCode: true });
@@ -366,7 +368,7 @@ async function offer() {
   pc.onconnectionstatechange = () => {
     if (state.pc !== pc) return;
     clearTimeout(state.stalledTimer);
-    if (pc.connectionState === 'connected') { state.attempt = 0; setStatus('live', 'Live'); tuneSender(); reportCamera(); }
+    if (pc.connectionState === 'connected') { state.attempt = 0; setStatus('live', `Live · Camera ${state.slot}`); tuneSender(); reportCamera(); }
     if (pc.connectionState === 'failed') retry();
     if (pc.connectionState === 'disconnected') { setStatus('wait', 'Weak signal…'); state.stalledTimer = setTimeout(retry, 3000); }
   };

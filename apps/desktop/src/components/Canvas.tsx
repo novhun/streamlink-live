@@ -1,13 +1,14 @@
-import { Maximize, Move, Volume2, VolumeX, Wifi } from 'lucide-react';
+import { LayoutGrid, Maximize, Move, Volume2, VolumeX, Wifi } from 'lucide-react';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { useElapsed } from '../hooks/useElapsed';
 import { compositor } from '../lib/compositor';
 import { clock } from '../lib/format';
 import { CANVAS_HEIGHT, CANVAS_WIDTH, contains, cropBox, type Handle, handleAt, HANDLES, handlePosition, moveBox, type Point, resizeBox } from '../lib/geometry';
-import { needsSetup } from '../lib/media';
-import { isOutputActive, useRuntimeStore } from '../store/useRuntimeStore';
+import { mediaKey, needsSetup } from '../lib/media';
+import { isOutputActive, phoneList, useRuntimeStore } from '../store/useRuntimeStore';
 import { activeScene, editScene, selectedSource, useStudioStore } from '../store/useStudioStore';
 import type { Source, Transform } from '../types';
+import { Multiview } from './Multiview';
 import { Button, cx } from './ui';
 
 const SELECTION = '#ef4444';
@@ -29,8 +30,27 @@ interface Drag {
 
 function placeholderText(source: Source): string | null {
   if (needsSetup(source)) return `${source.name}: double-click to set up`;
-  if (source.type === 'wificam' && !useRuntimeStore.getState().phone.stream) return 'Scan the QR code to connect your phone';
+  const { phones, media } = useRuntimeStore.getState();
+  if (source.type === 'wificam' && !phones[source.settings.slot]?.stream) return `Camera ${source.settings.slot}: scan the QR code with a phone`;
+  if (source.type === 'ipcam') {
+    const status = media[mediaKey(source) ?? ''];
+    if (status?.state === 'loading') return `${source.name}: connecting`;
+    if (status?.state === 'error') return `${source.name}: ${status.message}`;
+  }
   return null;
+}
+
+function wrapText(context: CanvasRenderingContext2D, text: string, width: number): string[] {
+  const lines: string[] = [];
+  let line = '';
+  for (const word of text.split(' ')) {
+    const longer = line ? `${line} ${word}` : word;
+    if (line && context.measureText(longer).width > width) {
+      lines.push(line);
+      line = word;
+    } else line = longer;
+  }
+  return [...lines, line];
 }
 
 /** Editing marks are drawn on the visible canvas only, never on the programme. */
@@ -60,7 +80,9 @@ function drawOverlay(context: CanvasRenderingContext2D, scale: number): void {
     context.font = `${13 * px}px system-ui, sans-serif`;
     context.textAlign = 'center';
     context.textBaseline = 'middle';
-    context.fillText(text, x + width / 2, y + height / 2, width - 12 * px);
+    const lines = wrapText(context, text, width - 12 * px);
+    const lineHeight = 17 * px;
+    lines.forEach((line, index) => context.fillText(line, x + width / 2, y + height / 2 + (index - (lines.length - 1) / 2) * lineHeight));
     context.restore();
   }
   const selected = selectedSource(state);
@@ -207,7 +229,7 @@ function Stage({ view, editable }: { view: 'program' | 'preview'; editable: bool
 
 function ProgramBadges() {
   const { stream, record } = useRuntimeStore((state) => state.outputs);
-  const phoneConnected = useRuntimeStore((state) => state.phone.status === 'connected');
+  const connected = useRuntimeStore((state) => phoneList(state.phones).filter(([, phone]) => phone.status === 'connected').length);
   const { resolution, fps } = useStudioStore((state) => state.settings.video);
   const live = isOutputActive(stream);
   const recording = record.state === 'running';
@@ -219,9 +241,9 @@ function ProgramBadges() {
         {live ? 'LIVE' : 'READY'} - {resolution.split('x')[1]}p{fps}
         <span className={recording ? 'text-red-300' : 'text-muted'}>• REC: {clock(elapsed)}</span>
       </span>
-      {phoneConnected && (
+      {connected > 0 && (
         <span className="pointer-events-none absolute top-2.5 right-2.5 flex items-center gap-1.5 rounded bg-emerald-700 px-2 py-1 text-xs font-semibold text-white">
-          <Wifi size={13} /> Phone Cam (Wi-Fi)
+          <Wifi size={13} /> Phone Cam (Wi-Fi){connected > 1 && ` × ${connected}`}
         </span>
       )}
     </>
@@ -232,13 +254,15 @@ export function Canvas() {
   const studioMode = useStudioStore((state) => state.studioMode);
   const selected = useStudioStore(selectedSource);
   const muted = useStudioStore((state) => Boolean(activeScene(state)?.muted));
-  const { fitToScreen, openDialog, toggleSceneMute } = useStudioStore.getState();
+  const multiview = useStudioStore((state) => state.multiview);
+  const { fitToScreen, openDialog, toggleMultiview, toggleSceneMute } = useStudioStore.getState();
   return (
     <section aria-label="Live preview" className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 rounded-lg border border-line bg-panel p-2">
       <div className="flex min-h-0 flex-1 gap-2">
         {studioMode && <Stage key="preview" view="preview" editable />}
         <Stage key="program" view="program" editable={!studioMode} />
       </div>
+      {multiview && <Multiview />}
       <div className="flex justify-center gap-2">
         <Button disabled={!selected} onClick={() => selected && openDialog({ kind: 'transform', sourceId: selected.id })}>
           <Move size={14} /> Transform
@@ -248,6 +272,9 @@ export function Canvas() {
         </Button>
         <Button aria-pressed={muted} tone={muted ? 'danger' : 'default'} onClick={() => toggleSceneMute(useStudioStore.getState().activeSceneId)}>
           {muted ? <VolumeX size={14} /> : <Volume2 size={14} />} {muted ? 'Unmute Scene' : 'Mute Scene'}
+        </Button>
+        <Button aria-pressed={multiview} className={multiview ? 'border-accent! bg-accent/20!' : undefined} onClick={toggleMultiview}>
+          <LayoutGrid size={14} /> Multiview
         </Button>
       </div>
     </section>

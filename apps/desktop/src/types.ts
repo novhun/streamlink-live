@@ -1,4 +1,4 @@
-export type SourceType = 'display' | 'window' | 'wificam' | 'webcam' | 'image' | 'text' | 'browser';
+export type SourceType = 'display' | 'window' | 'wificam' | 'ipcam' | 'webcam' | 'image' | 'text' | 'browser';
 
 export interface Crop {
   left: number;
@@ -30,6 +30,17 @@ export interface WebcamSettings {
   deviceName: string;
 }
 
+export interface PhoneSettings {
+  /** The camera number that a phone gets when it connects, from 1. */
+  slot: number;
+}
+
+export interface IpCameraSettings {
+  url: string;
+  username: string;
+  password: string;
+}
+
 export interface ImageSettings {
   asset: string | null;
   fileName: string;
@@ -54,7 +65,8 @@ export interface BrowserSettings {
 export interface SettingsByType {
   display: CaptureSettings;
   window: CaptureSettings;
-  wificam: Record<string, never>;
+  wificam: PhoneSettings;
+  ipcam: IpCameraSettings;
   webcam: WebcamSettings;
   image: ImageSettings;
   text: TextSettings;
@@ -103,6 +115,10 @@ export interface StudioSettings {
   network: { preferredIp: string };
 }
 
+export const MAX_PHONES = 4;
+
+export const isCamera = (type: SourceType) => type === 'wificam' || type === 'ipcam' || type === 'webcam';
+
 export type OutputKind = 'record' | 'stream' | 'virtualcam';
 
 export interface OutputSnapshot {
@@ -115,6 +131,20 @@ export interface OutputSnapshot {
   droppedFrames: number;
   time: number;
   speed: number;
+}
+
+export interface FoundCamera {
+  name: string;
+  ip: string;
+  /** The camera's ONVIF address. */
+  service: string;
+}
+
+export interface CameraStream {
+  name: string;
+  url: string;
+  width: number;
+  height: number;
 }
 
 export interface BackendInfo {

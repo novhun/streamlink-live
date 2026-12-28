@@ -1,6 +1,6 @@
 # StreamLink Live
 
-A desktop studio for live streaming and screen recording. Phones join as Wi-Fi cameras from their browser, with nothing to install.
+A desktop studio for live streaming and screen recording. Up to four phones join as Wi-Fi cameras from their browser, with nothing to install, and network cameras join by their address.
 
 ## What you need
 
@@ -53,9 +53,11 @@ When Windows Firewall asks about Python, allow **private networks**. If the phon
    - **Chrome:** Advanced, then Proceed.
 4. Tap **Start camera** and allow the camera and microphone.
 
-The QR code contains a 6-digit pairing code. If you type the address by hand, the page asks for it. One phone can be connected at a time. **Wi-Fi Camera > New pairing code** makes the old code useless.
+The QR code contains a 6-digit pairing code. If you type the address by hand, the page asks for it. Up to four phones can be connected at once.
 
-### Remove the warning (optional)
+Each phone gets a camera number, from 1 to 4, in the order that they connect, and keeps it when it reconnects. To show another phone in a scene, add another **Wi-Fi Camera (Phone)** source and choose its number. All phones share the **Wi-Fi Camera Audio** channel in the mixer. **Wi-Fi Camera > New pairing code** makes the old code useless.
+
+### Remove the certificate warning (optional)
 
 The app creates its own certificate authority on your computer. It is limited to private network addresses, so it can't be used for websites. Once the phone trusts it, the warning is gone, also after your computer's address changes.
 
@@ -72,6 +74,35 @@ The app creates its own certificate authority on your computer. It is limited to
 
 To undo this, remove the profile (iPhone) or the user certificate (Android).
 
+## Connect a network camera
+
+Choose **Add network camera** in the Wi-Fi Camera panel. There are two ways to connect one:
+
+- **Search** finds cameras with ONVIF on your network. If the camera has a login, enter it first. Then select the camera.
+- **By address:** choose the camera type and enter its IP address, or paste the full stream address. The camera's app or your router shows the IP address.
+
+| Camera | Address | Note |
+| --- | --- | --- |
+| TP-Link Tapo | `rtsp://IP:554/stream1` (smaller: `stream2`) | Create a camera account in the Tapo app first |
+| Reolink | `rtsp://IP:554/Preview_01_main` (smaller: `Preview_01_sub`) | Turn on RTSP in the camera's network settings |
+| Hikvision | `rtsp://IP:554/Streaming/Channels/101` (smaller: `102`) | |
+| Dahua | `rtsp://IP:554/cam/realmonitor?channel=1&subtype=0` (smaller: `subtype=1`) | |
+| EZVIZ | `rtsp://IP:554/ch1/main` | Some models only |
+| "IP Webcam" app on Android | `http://IP:8080/video` | |
+
+Addresses differ between models. If one doesn't work, look for "RTSP" in the camera's manual.
+
+- The camera must offer RTSP, ONVIF, MJPEG, HLS, RTMP or SRT. Cameras that only work through their maker's cloud app can't connect.
+- The picture is shown without the camera's sound.
+- If the camera drops out, the app reconnects by itself.
+
+## See all scenes at once
+
+Press **Multiview** below the picture, or Ctrl/Cmd+Shift+M. Every scene is shown live. Red marks the scene that is on air, and green marks the preview in studio mode.
+
+- Click a scene, or press its number (1 to 9), to go to it.
+- In studio mode, a click puts the scene in the preview, and a double-click puts it on air.
+
 ## Stream and record
 
 - **Stream:** Settings > Stream. Choose the service and paste your stream key. YouTube and Facebook addresses are filled in. TikTok gives each account its own address, so copy it from TikTok.
@@ -87,7 +118,7 @@ To undo this, remove the profile (iPhone) or the user certificate (Android).
 | Config, certificates, images | `~/Library/Application Support/StreamLink Live` | `%APPDATA%\StreamLink Live` |
 | Recordings, unless changed | `~/Movies/StreamLink Live` | `%USERPROFILE%\Videos\StreamLink Live` |
 
-`config.json` holds your scenes, mixer and settings. It also holds your **stream key** as plain text, so don't share that file.
+`config.json` holds your scenes, mixer and settings. It also holds your **stream key** and network camera passwords as plain text, so don't share that file.
 
 ## Build an installer
 
@@ -113,6 +144,8 @@ streamlink-live/
 │   └── backend/                 FastAPI
 │       ├── main.py              LAN server (HTTPS) and control server (localhost)
 │       ├── signaling.py         WebRTC signaling
+│       ├── ip_camera.py         Reads network cameras with FFmpeg
+│       ├── onvif.py             Finds network cameras
 │       ├── ffmpeg_ctrl.py       Encoder detection, record, stream, statistics
 │       ├── virtual_cam.py       Virtual camera
 │       ├── cert_gen.py          Local certificates
@@ -123,7 +156,8 @@ streamlink-live/
 1. The desktop app draws the scene on a 1920 × 1080 canvas and mixes sound at 48 kHz with Web Audio.
 2. It sends the result to the backend over a local WebSocket as a high-bitrate stream.
 3. FFmpeg encodes that with the best encoder that works on the computer: VideoToolbox on macOS, NVENC or AMF on Windows, otherwise x264.
-4. The phone's video goes to the desktop app directly over WebRTC. No STUN, TURN or internet connection is used.
+4. Each phone's video goes to the desktop app directly over WebRTC. No STUN, TURN or internet connection is used.
+5. FFmpeg reads network cameras, and the backend passes their newest frame to the desktop app.
 
 Only the phone page and its signaling are open to your network, on port 8443 (or the next free port). Everything that controls the studio listens on `127.0.0.1`, and needs a secret that changes on each start.
 

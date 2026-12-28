@@ -1,8 +1,20 @@
 import { create } from 'zustand';
 import { subscribeWithSelector } from 'zustand/middleware';
-import { fitToCanvas, NO_CROP } from '../lib/geometry';
+import { fitToCanvas, freeSpot, NO_CROP } from '../lib/geometry';
 import { layoutText } from '../lib/text';
-import type { AudioChannel, ChannelId, Scene, Source, SourceType, StudioSettings, TextSettings, Transform, TransitionType } from '../types';
+import {
+  type AudioChannel,
+  type ChannelId,
+  isCamera,
+  MAX_PHONES,
+  type Scene,
+  type Source,
+  type SourceType,
+  type StudioSettings,
+  type TextSettings,
+  type Transform,
+  type TransitionType,
+} from '../types';
 import { createScene, createSource, defaultConfig, FULL, newId, restoreConfig, type StudioConfig } from './defaults';
 
 const HISTORY_LIMIT = 60;
@@ -69,6 +81,7 @@ export interface StudioState extends StudioConfig {
   setStudioMode(on: boolean): void;
   setArmed(patch: Partial<StudioConfig['armed']>): void;
   toggleSafeAreas(): void;
+  toggleMultiview(): void;
   updateSettings<K extends keyof StudioSettings>(section: K, patch: Partial<StudioSettings[K]>): void;
   openDialog(dialog: Dialog | null): void;
 }
@@ -158,8 +171,8 @@ export const useStudioStore = create<StudioState>()(
         set({ ...config, previewSceneId: config.activeSceneId, loaded: true, past: [], future: [] });
       },
       toConfig: () => {
-        const { version, scenes, activeSceneId, studioMode, audio, transition, armed, safeAreas, settings } = get();
-        return { version, scenes, activeSceneId, studioMode, audio, transition, armed, safeAreas, settings };
+        const { version, scenes, activeSceneId, studioMode, audio, transition, armed, safeAreas, multiview, settings } = get();
+        return { version, scenes, activeSceneId, studioMode, audio, transition, armed, safeAreas, multiview, settings };
       },
 
       checkpoint: () => set(withHistory),
@@ -214,11 +227,18 @@ export const useStudioStore = create<StudioState>()(
 
       selectSource: (id) => set({ selectedSourceId: id }),
       addSource: (type) => {
-        const names = editScene(get())?.sources.map((source) => source.name) ?? [];
+        const existing = editScene(get())?.sources ?? [];
+        const names = existing.map((source) => source.name);
         const source = createSource(type);
+        if (source.type === 'wificam') {
+          const used = existing.flatMap((item) => (item.type === 'wificam' ? [item.settings.slot] : []));
+          const free = Array.from({ length: MAX_PHONES }, (_, index) => index + 1).find((slot) => !used.includes(slot));
+          source.settings = { slot: free ?? 1 };
+        }
+        if (isCamera(source.type)) Object.assign(source.transform, freeSpot(source.transform, existing.map((item) => item.transform)));
         source.name = uniqueName(source.name, names);
         editSources((sources) => [source, ...sources]);
-        set({ selectedSourceId: source.id, dialog: type === 'wificam' ? null : { kind: 'source', sourceId: source.id } });
+        set({ selectedSourceId: source.id, dialog: { kind: 'source', sourceId: source.id } });
       },
       duplicateSource: (id) => {
         const sources = editScene(get())?.sources ?? [];
@@ -256,7 +276,7 @@ export const useStudioStore = create<StudioState>()(
               next.settings = { ...source.settings, ...settings } as Source['settings'];
               if (source.type === 'text') {
                 next.transform = resizeText(source.settings, next.settings as TextSettings, source.transform);
-              } else if (source.type !== 'webcam' && source.type !== 'wificam') {
+              } else if (!isCamera(source.type)) {
                 next.autoSize = true;
               }
             }
@@ -292,7 +312,7 @@ export const useStudioStore = create<StudioState>()(
         editScenes((scenes) =>
           mapSource(scenes, id, (source) => {
             const { transform } = source;
-            const camera = source.type === 'wificam' || source.type === 'webcam';
+            const camera = isCamera(source.type);
             // Cameras fill the canvas. Other media keep their shape.
             const box = camera ? FULL : fitToCanvas(transform.width / transform.height);
             return { ...source, transform: { ...transform, ...box, ...(camera ? { crop: { ...NO_CROP }, radius: 0 } : {}) } };
@@ -303,6 +323,7 @@ export const useStudioStore = create<StudioState>()(
       setTransition: (patch) => set((state) => ({ transition: { ...state.transition, ...patch } })),
       setStudioMode: (on) => set((state) => ({ studioMode: on, previewSceneId: state.activeSceneId, selectedSourceId: null })),
       setArmed: (patch) => set((state) => ({ armed: { ...state.armed, ...patch } })),
+      toggleMultiview: () => set((state) => ({ multiview: !state.multiview })),
       toggleSafeAreas: () => set((state) => ({ safeAreas: !state.safeAreas })),
       updateSettings: (section, patch) =>
         set((state) => ({ settings: { ...state.settings, [section]: { ...state.settings[section], ...patch } } })),

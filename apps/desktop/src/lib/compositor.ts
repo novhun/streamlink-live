@@ -19,6 +19,7 @@ const FIT: Record<Source['type'], Fit> = {
   display: 'contain',
   window: 'contain',
   wificam: 'cover',
+  ipcam: 'cover',
   webcam: 'cover',
   image: 'stretch',
   text: 'stretch',
@@ -81,6 +82,13 @@ class Compositor {
   watch(viewer: () => void): () => void {
     this.viewers.add(viewer);
     return () => this.viewers.delete(viewer);
+  }
+
+  /** Draws any scene into a small canvas, for the multiview. */
+  drawThumbnail(context: CanvasRenderingContext2D, scene: Scene): void {
+    const { width, height } = context.canvas;
+    context.setTransform(width / CANVAS_WIDTH, 0, 0, height / CANVAS_HEIGHT, 0, 0);
+    drawScene(context, scene);
   }
 
   private tick(): void {

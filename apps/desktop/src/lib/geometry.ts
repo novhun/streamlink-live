@@ -66,6 +66,29 @@ export function fitToCanvas(aspect: number): Rect {
   return { x: (CANVAS_WIDTH - width) / 2, y: (CANVAS_HEIGHT - height) / 2, width, height };
 }
 
+/** Moves a new box left, then up, until it doesn't start where another one does. */
+export function freeSpot({ x, y, width, height }: Rect, others: Rect[], gap = 20): Point {
+  for (let top = y; top >= 0; top -= height + gap) {
+    for (let left = x; left >= 0; left -= width + gap) {
+      if (!others.some((other) => Math.abs(other.x - left) < width / 2 && Math.abs(other.y - top) < height / 2)) return { x: left, y: top };
+    }
+  }
+  return { x, y };
+}
+
+/** The number of columns that makes 16:9 tiles as large as possible. */
+export function gridColumns(count: number, width: number, height: number, gap: number): number {
+  let best = { columns: 1, tile: 0 };
+  for (let columns = 1; columns <= count; columns += 1) {
+    const rows = Math.ceil(count / columns);
+    const byWidth = (width - gap * (columns - 1)) / columns;
+    const byHeight = (((height - gap * (rows - 1)) / rows) * CANVAS_WIDTH) / CANVAS_HEIGHT;
+    const tile = Math.min(byWidth, byHeight);
+    if (tile > best.tile) best = { columns, tile };
+  }
+  return best.columns;
+}
+
 export function handlePosition(box: Rect, handle: Handle): Point {
   const x = handle.includes('w') ? box.x : handle.includes('e') ? box.x + box.width : box.x + box.width / 2;
   const y = handle.includes('n') ? box.y : handle.includes('s') ? box.y + box.height : box.y + box.height / 2;

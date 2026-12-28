@@ -3,7 +3,7 @@ import { api } from '../lib/api';
 import { errorText } from '../lib/format';
 import { toggleOutput } from '../lib/outputs';
 import { disconnectPhone } from '../hooks/useWebRTC';
-import { isOutputActive, useRuntimeStore } from '../store/useRuntimeStore';
+import { isOutputActive, phoneList, useRuntimeStore } from '../store/useRuntimeStore';
 import { editSceneId, selectedSource, useStudioStore } from '../store/useStudioStore';
 import { Menu, type MenuEntry } from './Menu';
 import { cx } from './ui';
@@ -26,7 +26,7 @@ async function newPairingCode(): Promise<void> {
 function useMenus(): Record<string, MenuEntry[]> {
   const studio = useStudioStore();
   const outputs = useRuntimeStore((state) => state.outputs);
-  const phoneStatus = useRuntimeStore((state) => state.phone.status);
+  const phones = useRuntimeStore((state) => state.phones);
   const info = useRuntimeStore((state) => state.info);
   const sceneId = editSceneId(studio);
   const source = selectedSource(studio);
@@ -52,6 +52,7 @@ function useMenus(): Record<string, MenuEntry[]> {
     ],
     View: [
       { label: 'Studio mode', checked: studio.studioMode, run: () => studio.setStudioMode(!studio.studioMode) },
+      { label: 'Multiview', shortcut: 'Mod+Shift+M', checked: studio.multiview, run: studio.toggleMultiview },
       { label: 'Safe areas', checked: studio.safeAreas, run: studio.toggleSafeAreas },
       'separator',
       { label: 'Full screen', run: () => window.streamlink.toggleFullScreen() },
@@ -74,7 +75,9 @@ function useMenus(): Record<string, MenuEntry[]> {
       { label: 'New pairing code', disabled: !info, run: () => void newPairingCode() },
       { label: 'Trust the certificate…', disabled: !info, run: () => studio.openDialog({ kind: 'certificate' }) },
       'separator',
-      { label: 'Disconnect phone', disabled: phoneStatus === 'waiting', run: disconnectPhone },
+      { label: 'Add network camera…', run: () => studio.addSource('ipcam') },
+      'separator',
+      ...phoneList(phones).map(([slot, phone]) => ({ label: `Disconnect camera ${slot} (${phone.deviceName})`, run: () => disconnectPhone(slot) })),
     ],
     Help: [{ label: 'Shortcuts and version', run: () => studio.openDialog({ kind: 'help' }) }],
   };

@@ -1,5 +1,5 @@
 import type { BackendEndpoint } from '../../electron/shared';
-import type { BackendInfo, OutputKind, OutputSnapshot } from '../types';
+import type { BackendInfo, CameraStream, FoundCamera, OutputKind, OutputSnapshot } from '../types';
 
 let endpoint: BackendEndpoint | null = null;
 
@@ -47,6 +47,11 @@ export const api = {
     return (await json<{ asset: string }>(request('/api/assets', { method: 'POST', body }))).asset;
   },
   image: async (asset: string) => (await request(`/api/assets/${encodeURIComponent(asset)}`)).blob(),
+  findCameras: async () => (await json<{ cameras: FoundCamera[] }>(request('/api/cameras'))).cameras,
+  cameraStreams: async (service: string, username: string, password: string) => {
+    const body = JSON.stringify({ service, username, password });
+    return (await json<{ streams: CameraStream[] }>(request('/api/cameras/streams', { method: 'POST', body }))).streams;
+  },
   startOutput: (kind: OutputKind, body: Record<string, unknown>) =>
     json<OutputSnapshot>(request(`/api/outputs/${kind}/start`, { method: 'POST', body: JSON.stringify(body) })),
   stopOutput: (kind: OutputKind) => json<OutputSnapshot>(request(`/api/outputs/${kind}/stop`, { method: 'POST' })),

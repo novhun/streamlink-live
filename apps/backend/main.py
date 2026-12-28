@@ -48,7 +48,9 @@ from ffmpeg_ctrl import (
     stream_url,
     virtualcam_command,
 )
+from ip_camera import serve_camera
 from network import LanAddress, list_lan_addresses, pick_lan_address
+from onvif import OnvifClient, discover
 from paths import data_dir, default_record_dir, resource_dir
 from signaling import PhonePeer, SignalingHub
 from virtual_cam import VirtualCamera
@@ -193,6 +195,12 @@ class StreamRequest(EncodeRequest):
     key: str = ""
 
 
+class OnvifRequest(BaseModel):
+    service: str = Field(max_length=500)
+    username: str = Field("", max_length=200)
+    password: str = Field("", max_length=200)
+
+
 # --- control server -----------------------------------------------------------
 
 
@@ -313,6 +321,15 @@ def create_control_app(studio: Studio) -> FastAPI:
         await studio.outputs[kind].stop()
         return studio.outputs[kind].snapshot()
 
+    @app.get("/api/cameras", dependencies=[api])
+    async def find_cameras() -> dict[str, Any]:
+        return {"cameras": await asyncio.to_thread(discover)}
+
+    @app.post("/api/cameras/streams", dependencies=[api])
+    async def camera_streams(body: OnvifRequest) -> dict[str, Any]:
+        client = OnvifClient(body.service, body.username, body.password)
+        return {"streams": await asyncio.to_thread(client.streams)}
+
     @app.post("/api/shutdown", dependencies=[api])
     async def shutdown() -> dict[str, bool]:
         await studio.stop_outputs()
@@ -335,6 +352,17 @@ def create_control_app(studio: Studio) -> FastAPI:
         finally:
             # Also on a lost connection: what was sent so far must stay playable.
             await output.stop()
+            with contextlib.suppress(RuntimeError):
+                await socket.close()
+
+    @app.websocket("/ws/camera")
+    async def camera(socket: WebSocket) -> None:
+        """The client sends the address first, then receives JPEG frames and status messages."""
+        if not await accept(socket):
+            return
+        try:
+            await serve_camera(socket, studio.toolkit)
+        finally:
             with contextlib.suppress(RuntimeError):
                 await socket.close()
 

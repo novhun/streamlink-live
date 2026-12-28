@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cropBox, fitToCanvas, handleAt, moveBox, NO_CROP, placeMedia, resizeBox } from '../src/lib/geometry';
+import { cropBox, fitToCanvas, freeSpot, gridColumns, handleAt, moveBox, NO_CROP, placeMedia, resizeBox } from '../src/lib/geometry';
 import type { Transform } from '../src/types';
 
 const box = { x: 100, y: 100, width: 400, height: 200 };
@@ -57,4 +57,19 @@ it('prefers corners on a small box', () => {
 it('fits any shape to the canvas', () => {
   expect(fitToCanvas(4 / 3)).toEqual({ x: 240, y: 0, width: 1440, height: 1080 });
   expect(fitToCanvas(32 / 9)).toEqual({ x: 0, y: 270, width: 1920, height: 540 });
+});
+
+it('chooses the grid with the largest tiles', () => {
+  expect(gridColumns(5, 840, 240, 8)).toBe(3);
+  expect(gridColumns(5, 1600, 160, 8)).toBe(5);
+  expect(gridColumns(1, 100, 100, 8)).toBe(1);
+  expect(gridColumns(4, 0, 0, 8)).toBe(1);
+});
+
+it('puts a new camera beside the ones already there', () => {
+  const box = { x: 1400, y: 760, width: 480, height: 270 };
+  expect(freeSpot(box, [])).toEqual({ x: 1400, y: 760 });
+  expect(freeSpot(box, [box])).toEqual({ x: 900, y: 760 });
+  const row = [box, { ...box, x: 900 }, { ...box, x: 400 }];
+  expect(freeSpot(box, row)).toEqual({ x: 1400, y: 470 });
 });
