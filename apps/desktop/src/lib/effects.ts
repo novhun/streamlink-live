@@ -14,6 +14,12 @@ export const DEFAULT_EFFECTS: SourceEffects = {
   borderWidth: 0,
   borderColor: '#38bdf8',
   shadow: false,
+  lightSweep: false,
+  lightSweepColor: '#ffffff',
+  lightSweepAngle: 30,
+  lightSweepWidth: 22,
+  lightSweepIntensity: 75,
+  lightSweepSpeed: 1,
 };
 
 export interface EffectPresetDef {
@@ -32,6 +38,7 @@ export const EFFECT_PRESETS: readonly EffectPresetDef[] = [
   { id: 'vintage', label: 'Vintage', values: { contrast: 92, saturate: 78, sepia: 45, vignette: 35 } },
   { id: 'soft', label: 'Soft Glow', values: { brightness: 108, contrast: 94, blur: 1 } },
   { id: 'neon', label: 'Neon Frame', values: { contrast: 110, saturate: 120, borderWidth: 6, borderColor: '#38bdf8', shadow: true } },
+  { id: 'lightSweep', label: 'CC Light Sweep', values: { lightSweep: true, lightSweepColor: '#ffffff', lightSweepAngle: 30, lightSweepWidth: 22, lightSweepIntensity: 80, lightSweepSpeed: 1 } },
 ];
 
 export function presetEffects(id: EffectPreset): SourceEffects {
@@ -52,8 +59,20 @@ export function hasActiveEffects(effects: SourceEffects | undefined): boolean {
     effects.invert !== 0 ||
     effects.vignette !== 0 ||
     effects.borderWidth > 0 ||
-    effects.shadow
+    effects.shadow ||
+    effects.lightSweep
   );
+}
+
+export function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  const num = Number.parseInt(full, 16);
+  if (!Number.isFinite(num)) return `rgba(255, 255, 255, ${alpha})`;
+  const r = (num >> 16) & 255;
+  const g = (num >> 8) & 255;
+  const b = num & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 export function cssFilterFor(effects: SourceEffects | undefined): string {

@@ -1,11 +1,101 @@
 import { useRuntimeStore } from '../store/useRuntimeStore';
 import { activeScene, useStudioStore } from '../store/useStudioStore';
-import type { Scene, Source } from '../types';
-import { cssFilterFor } from './effects';
-import { CANVAS_HEIGHT, CANVAS_WIDTH, canvasSizeFor, type Fit, placeMedia, type Size } from './geometry';
+import type { Scene, Source, SourceEffects } from '../types';
+import { cssFilterFor, hexToRgba } from './effects';
+import { CANVAS_HEIGHT, CANVAS_WIDTH, canvasSizeFor, type Fit, placeMedia, type Rect, type Size } from './geometry';
 import { mediaManager, type Picture } from './media';
 import { renderText } from './text';
 import { Ticker } from './ticker';
+
+let sweepSurface: { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D } | null = null;
+
+function getSweepSurface(width: number, height: number): { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D } | null {
+  const w = Math.max(1, Math.ceil(width));
+  const h = Math.max(1, Math.ceil(height));
+  if (!sweepSurface) {
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    sweepSurface = { canvas, context };
+  }
+  if (sweepSurface.canvas.width !== w || sweepSurface.canvas.height !== h) {
+    sweepSurface.canvas.width = w;
+    sweepSurface.canvas.height = h;
+  }
+  return sweepSurface;
+}
+
+/** Draws an After Effects-style CC Light Sweep masked to the source's alpha channel. */
+function drawLightSweep(
+  context: CanvasRenderingContext2D,
+  picture: Picture,
+  from: Rect,
+  to: Rect,
+  flipH: boolean,
+  effects: SourceEffects,
+  now: number,
+): void {
+  const speed = Math.max(0.1, effects.lightSweepSpeed || 1);
+  const cycleMs = 2600 / speed;
+  const phase = (now % cycleMs) / cycleMs;
+  // Sweep smoothly during the first 58% of each cycle, then pause briefly before repeating.
+  const activeSpan = 0.58;
+  if (phase > activeSpan) return;
+  const t = phase / activeSpan;
+  // Smooth ease-in-out
+  const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+  const surface = getSweepSurface(to.width, to.height);
+  if (!surface) return;
+  const { canvas: offCanvas, context: off } = surface;
+  const w = offCanvas.width;
+  const h = offCanvas.height;
+
+  const angleRad = ((effects.lightSweepAngle ?? 30) * Math.PI) / 180;
+  const dirX = Math.cos(angleRad);
+  const dirY = Math.sin(angleRad);
+  const diag = Math.hypot(w, h);
+  const bandHalf = (diag * Math.max(5, effects.lightSweepWidth ?? 22)) / 200;
+  const travel = diag * 0.65 + bandHalf;
+  const pos = -travel + eased * (travel * 2);
+
+  const cx = w / 2 + dirX * pos;
+  const cy = h / 2 + dirY * pos;
+  const gx0 = cx - dirX * bandHalf;
+  const gy0 = cy - dirY * bandHalf;
+  const gx1 = cx + dirX * bandHalf;
+  const gy1 = cy + dirY * bandHalf;
+
+  const alpha = Math.min(1, Math.max(0, (effects.lightSweepIntensity ?? 75) / 100));
+  const color = effects.lightSweepColor || '#ffffff';
+
+  off.save();
+  off.globalCompositeOperation = 'source-over';
+  off.clearRect(0, 0, w, h);
+
+  const gradient = off.createLinearGradient(gx0, gy0, gx1, gy1);
+  gradient.addColorStop(0, hexToRgba(color, 0));
+  gradient.addColorStop(0.32, hexToRgba(color, alpha * 0.4));
+  gradient.addColorStop(0.5, hexToRgba('#ffffff', Math.min(1, alpha * 1.05)));
+  gradient.addColorStop(0.68, hexToRgba(color, alpha * 0.4));
+  gradient.addColorStop(1, hexToRgba(color, 0));
+  off.fillStyle = gradient;
+  off.fillRect(0, 0, w, h);
+
+  // Mask strictly to the source's visible pixels (handles transparent PNG logos & text cleanly).
+  off.globalCompositeOperation = 'destination-in';
+  if (flipH) {
+    off.translate(w, 0);
+    off.scale(-1, 1);
+  }
+  off.drawImage(picture.image, from.x, from.y, from.width, from.height, 0, 0, w, h);
+  off.restore();
+
+  context.save();
+  context.globalCompositeOperation = 'screen';
+  context.drawImage(offCanvas, to.x, to.y, to.width, to.height);
+  context.restore();
+}
 
 function createCanvas(): { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D } {
   const canvas = document.createElement('canvas');
@@ -33,7 +123,7 @@ function pictureOf(source: Source): Picture | null {
   return { image: canvas, width: canvas.width, height: canvas.height };
 }
 
-function drawSource(context: CanvasRenderingContext2D, source: Source): void {
+function drawSource(context: CanvasRenderingContext2D, source: Source, now: number): void {
   const picture = pictureOf(source);
   const { transform, effects } = source;
   if (!picture || transform.opacity <= 0) return;
@@ -86,6 +176,9 @@ function drawSource(context: CanvasRenderingContext2D, source: Source): void {
     context.fillStyle = gradient;
     context.fillRect(to.x, to.y, to.width, to.height);
   }
+  if (effects?.lightSweep) {
+    drawLightSweep(context, picture, from, to, transform.flipH, effects, now);
+  }
   context.restore();
 
   if (effects && effects.borderWidth > 0) {
@@ -105,11 +198,11 @@ function drawSource(context: CanvasRenderingContext2D, source: Source): void {
   }
 }
 
-function drawScene(context: CanvasRenderingContext2D, scene: Scene | undefined, size: Size): void {
+function drawScene(context: CanvasRenderingContext2D, scene: Scene | undefined, size: Size, now: number): void {
   context.fillStyle = '#000';
   context.fillRect(0, 0, size.width, size.height);
   for (const source of scene?.sources.toReversed() ?? []) {
-    if (source.visible) drawSource(context, source);
+    if (source.visible) drawSource(context, source, now);
   }
 }
 
@@ -155,7 +248,7 @@ class Compositor {
     const size = canvasSizeFor(useStudioStore.getState().settings.video.resolution);
     const { width, height } = context.canvas;
     context.setTransform(width / size.width, 0, 0, height / size.height, 0, 0);
-    drawScene(context, scene, size);
+    drawScene(context, scene, size, performance.now());
   }
 
   private tick(): void {
@@ -179,17 +272,17 @@ class Compositor {
     const { running } = state;
     const progress = running ? (now - running.startedAt) / running.duration : 1;
     if (running && progress < 1) {
-      drawScene(context, state.scenes.find((item) => item.id === running.fromSceneId), size);
-      drawScene(this.incoming.context, scene, size);
+      drawScene(context, state.scenes.find((item) => item.id === running.fromSceneId), size, now);
+      drawScene(this.incoming.context, scene, size, now);
       context.globalAlpha = Math.max(0, progress);
       context.drawImage(this.incoming.canvas, 0, 0);
       context.globalAlpha = 1;
     } else {
-      drawScene(context, scene, size);
+      drawScene(context, scene, size, now);
       if (running) state.finishTransition();
     }
     if (state.studioMode) {
-      drawScene(this.preview.context, state.scenes.find((item) => item.id === state.previewSceneId), size);
+      drawScene(this.preview.context, state.scenes.find((item) => item.id === state.previewSceneId), size, now);
     }
   }
 

@@ -70,7 +70,7 @@ export function EffectsDialog({ source, onClose }: { source: Source; onClose: ()
         </>
       }
     >
-      <div className="grid gap-5">
+      <div className="grid max-h-[65vh] gap-5 overflow-y-auto pr-1">
         <section>
           <div className="mb-2 text-xs font-medium text-muted">Presets</div>
           <div className="flex flex-wrap gap-1.5">
@@ -128,6 +128,33 @@ export function EffectsDialog({ source, onClose }: { source: Source; onClose: ()
           <div className="flex h-8 items-center">
             <Switch compact label="Drop shadow" checked={effects.shadow} onChange={(shadow) => change({ shadow })} />
           </div>
+        </section>
+
+        <section className="grid gap-3 border-t border-line pt-4">
+          <div className="flex items-center justify-between gap-3">
+            <Switch compact label="CC Light Sweep" checked={effects.lightSweep} onChange={(lightSweep) => change({ lightSweep })} />
+            {effects.lightSweep && (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted">Sweep color</span>
+                <input
+                  type="color"
+                  aria-label="Light sweep color"
+                  value={effects.lightSweepColor}
+                  className="h-7 w-9 cursor-pointer rounded border border-line bg-well p-0.5"
+                  onChange={(event) => change({ lightSweepColor: event.target.value })}
+                />
+                <span className="font-mono text-xs text-muted">{effects.lightSweepColor}</span>
+              </div>
+            )}
+          </div>
+          {effects.lightSweep && (
+            <div className="grid grid-cols-2 gap-x-5 gap-y-3">
+              <SliderRow label="Sweep angle" value={effects.lightSweepAngle} unit="°" min={-90} max={90} onChange={(lightSweepAngle) => change({ lightSweepAngle })} />
+              <SliderRow label="Sweep width" value={effects.lightSweepWidth} unit="%" min={5} max={60} onChange={(lightSweepWidth) => change({ lightSweepWidth })} />
+              <SliderRow label="Sweep intensity" value={effects.lightSweepIntensity} unit="%" min={10} max={100} onChange={(lightSweepIntensity) => change({ lightSweepIntensity })} />
+              <SliderRow label="Sweep speed" value={effects.lightSweepSpeed} unit="×" min={0.2} max={3} step={0.1} onChange={(lightSweepSpeed) => change({ lightSweepSpeed })} />
+            </div>
+          )}
         </section>
       </div>
     </Modal>

@@ -19,7 +19,7 @@ export interface Transform {
   radius: number;
 }
 
-export type EffectPreset = 'none' | 'vivid' | 'warm' | 'cool' | 'cinema' | 'bw' | 'vintage' | 'soft' | 'neon';
+export type EffectPreset = 'none' | 'vivid' | 'warm' | 'cool' | 'cinema' | 'bw' | 'vintage' | 'soft' | 'neon' | 'lightSweep';
 
 export interface SourceEffects {
   preset: EffectPreset;
@@ -35,6 +35,12 @@ export interface SourceEffects {
   borderWidth: number;
   borderColor: string;
   shadow: boolean;
+  lightSweep: boolean;
+  lightSweepColor: string;
+  lightSweepAngle: number;
+  lightSweepWidth: number;
+  lightSweepIntensity: number;
+  lightSweepSpeed: number;
 }
 
 export interface CaptureSettings {
