@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import logoMark from '../assets/logo-mark.png';
 import { api } from '../lib/api';
 import { errorText } from '../lib/format';
 import { toggleOutput } from '../lib/outputs';
@@ -89,8 +90,11 @@ export function MenuBar() {
   const isMac = window.streamlink.platform === 'darwin';
   return (
     <header className={cx('drag-region flex h-9 shrink-0 items-center gap-4 pr-3', isMac ? 'pl-20' : 'pr-36 pl-3')}>
-      <h1 className="font-semibold whitespace-nowrap">
-        StreamLink Live v1.0.0 <span className="font-normal text-muted">• Local Network Streamer</span>
+      <h1 className="flex items-center gap-2 font-semibold whitespace-nowrap">
+        <img src={logoMark} alt="" className="size-5 shrink-0 rounded" />
+        <span>
+          StreamLink Live v1.0.0 <span className="font-normal text-muted">• Local Network Streamer</span>
+        </span>
       </h1>
       <nav aria-label="Main menu" className="no-drag flex">
         {Object.entries(menus).map(([name, entries]) => (

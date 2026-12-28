@@ -1,4 +1,5 @@
 import { QRCodeSVG } from 'qrcode.react';
+import logo from '../assets/logo.webp';
 import { SHORTCUTS } from '../hooks/useShortcuts';
 import { useRuntimeStore } from '../store/useRuntimeStore';
 import { shortcutText } from './Menu';
@@ -44,6 +45,15 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
   const info = useRuntimeStore((state) => state.info);
   return (
     <Modal title="Shortcuts and version" onClose={onClose}>
+      <div className="mb-5 flex items-center gap-3.5 border-b border-line pb-4">
+        <img src={logo} alt="StreamLink Live" className="size-14 shrink-0 rounded-lg border border-line object-cover" />
+        <div>
+          <div className="font-semibold">StreamLink Live</div>
+          <p className="text-xs text-muted">
+            Version {info?.version ?? '1.0.0'} · FFmpeg {info?.ffmpeg.version ?? 'not found'}
+          </p>
+        </div>
+      </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2">
         {SHORTCUTS.map(([keys, action]) => (
           <div key={keys} className="contents">
@@ -52,9 +62,6 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
           </div>
         ))}
       </dl>
-      <p className="mt-5 text-xs text-muted">
-        StreamLink Live {info?.version} · FFmpeg {info?.ffmpeg.version ?? 'not found'}
-      </p>
     </Modal>
   );
 }

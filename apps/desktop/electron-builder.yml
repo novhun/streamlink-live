@@ -4,6 +4,7 @@ directories:
   output: release
 files:
   - out/**
+  - resources/icon.png
   - package.json
 extraResources:
   - from: resources/backend
@@ -11,6 +12,7 @@ extraResources:
   - from: resources/bin
     to: bin
 mac:
+  icon: resources/icon.icns
   category: public.app-category.video
   target: [dmg]
   hardenedRuntime: true
@@ -22,6 +24,7 @@ mac:
     NSAudioCaptureUsageDescription: StreamLink Live mixes your computer's sound into your stream and recordings.
     NSLocalNetworkUsageDescription: StreamLink Live connects to your phone's camera over Wi-Fi.
 win:
+  icon: resources/icon.ico
   target: [nsis]
 nsis:
   oneClick: false

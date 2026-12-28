@@ -9,6 +9,7 @@ import { Sidecar } from './sidecar';
 const APP_ORIGIN = 'app://streamlink';
 const here = fileURLToPath(new URL('.', import.meta.url));
 const rendererDir = join(here, '..', 'renderer');
+const appIcon = join(here, '..', '..', 'resources', 'icon.png');
 const devUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'];
 const isMac = process.platform === 'darwin';
 
@@ -85,6 +86,7 @@ function createWindow(): void {
     backgroundColor: '#0f131a',
     show: false,
     title: 'StreamLink Live',
+    ...(existsSync(appIcon) ? { icon: appIcon } : {}),
     titleBarStyle: 'hidden',
     ...(isMac
       ? { trafficLightPosition: { x: 14, y: 12 } }
@@ -234,6 +236,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => app.quit());
 
   void app.whenReady().then(async () => {
+    if (isMac && !app.isPackaged && existsSync(appIcon)) app.dock?.setIcon(appIcon);
     browserSources = new BrowserSources(studioContents);
     serveRenderer();
     configurePermissions();

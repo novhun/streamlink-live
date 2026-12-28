@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="logo.webp" alt="StreamLink Live" width="220" />
+</p>
+
 # StreamLink Live
 
 A desktop studio for live streaming and screen recording. Up to four phones join as Wi-Fi cameras from their browser, with nothing to install, and network cameras join by their address.

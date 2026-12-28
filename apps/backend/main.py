@@ -412,6 +412,7 @@ def create_lan_app(studio: Studio) -> FastAPI:
     app = FastAPI(title="StreamLink Live camera", docs_url=None, redoc_url=None, openapi_url=None)
     hub = studio.hub
     page = resource_dir() / "static" / "cam.html"
+    icon = resource_dir() / "static" / "icon.png"
 
     @app.middleware("http")
     async def headers(request: Request, call_next: Any) -> Response:
@@ -429,6 +430,10 @@ def create_lan_app(studio: Studio) -> FastAPI:
     @app.get("/cam")
     async def cam() -> FileResponse:
         return FileResponse(page, media_type="text/html")
+
+    @app.get("/icon.png")
+    async def app_icon() -> FileResponse:
+        return FileResponse(icon, media_type="image/png")
 
     @app.get("/ca.crt")
     async def ca() -> FileResponse:
