@@ -31,7 +31,7 @@ export type Dialog =
   | { kind: 'certificate' }
   | { kind: 'updates' }
   | { kind: 'help' };
-export type SettingsTab = 'stream' | 'video' | 'recording' | 'audio' | 'camera' | 'hotkeys';
+export type SettingsTab = 'stream' | 'video' | 'recording' | 'audio' | 'appearance' | 'camera' | 'hotkeys';
 
 interface RunningTransition {
   fromSceneId: string;

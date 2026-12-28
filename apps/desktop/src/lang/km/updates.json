@@ -1,0 +1,22 @@
+{
+  "title": "បច្ចុប្បន្នភាពកម្មវិធី និងកំណែចេញផ្សាយ",
+  "checkAgain": "ពិនិត្យម្ដងទៀត",
+  "checking": "កំពុងពិនិត្យ…",
+  "allGithubReleases": "កំណែទាំងអស់លើ GitHub",
+  "updateAvailable": "មានកំណែថ្មី៖ v{version}",
+  "checkingGithub": "កំពុងពិនិត្យ GitHub Releases…",
+  "updateSubtext": "អ្នកកំពុងប្រើ v{current} ។ ទាញយកកម្មវិធីដំឡើងចុងក្រោយខាងក្រោម។",
+  "upToDate": "កម្មវិធីរបស់អ្នកទាន់សម័យហើយ (កំណែចុងក្រោយ៖ v{latest}) ។",
+  "currentVersion": "កំណែបច្ចុប្បន្ន៖ v{current}",
+  "downloadAndUpdate": "ទាញយក និងអាប់ដេត ({tag})",
+  "releaseHistory": "ប្រវត្តិកំណែ ({count})",
+  "syncedHint": "សមកាលកម្មពី GitHub និងកំណត់ត្រាក្នុងកម្មវិធី",
+  "installed": "បានដំឡើង",
+  "latest": "ថ្មីបំផុត",
+  "download": "ទាញយក ({ext})",
+  "openRelease": "បើកទំព័រចេញផ្សាយ",
+  "helpTitle": "ផ្លូវកាត់ និងកំណែ",
+  "checkForUpdates": "ពិនិត្យបច្ចុប្បន្នភាព…",
+  "customizeHotkeys": "កំណត់គ្រាប់ចុចផ្លូវកាត់…",
+  "certTitle": "ជឿជាក់លើវិញ្ញាបនបត្រលើទូរសព្ទរបស់អ្នក"
+}

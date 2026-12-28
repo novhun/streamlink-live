@@ -1,0 +1,17 @@
+{
+  "title": "变换：{name}",
+  "lockedWarning": "此来源已锁定，请先解锁再修改。",
+  "x": "X 坐标",
+  "y": "Y 坐标",
+  "width": "宽度",
+  "height": "高度",
+  "cropLeft": "左裁剪 (%)",
+  "cropTop": "上裁剪 (%)",
+  "cropRight": "右裁剪 (%)",
+  "cropBottom": "下裁剪 (%)",
+  "opacity": "不透明度 (%)",
+  "roundedCorners": "圆角",
+  "mirror": "水平镜像",
+  "resetCropEffects": "重置裁剪和样式",
+  "center": "居中"
+}

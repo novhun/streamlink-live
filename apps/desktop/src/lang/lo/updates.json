@@ -1,0 +1,22 @@
+{
+  "title": "ອັບເດດຊອບແວ ແລະ ເວີຊັນ",
+  "checkAgain": "ກວດສອບອີກຄັ້ງ",
+  "checking": "ກຳລັງກວດສອບ…",
+  "allGithubReleases": "ເບິ່ງທຸກເວີຊັນໃນ GitHub",
+  "updateAvailable": "ມີເວີຊັນໃໝ່: v{version}",
+  "checkingGithub": "ກຳລັງກວດສອບ GitHub Releases…",
+  "updateSubtext": "ປັດຈຸບັນທ່ານໃຊ້ v{current}. ດາວໂຫຼດຕົວຕິດຕັ້ງໃໝ່ດ້ານລຸ່ມ.",
+  "upToDate": "ເປັນເວີຊັນລ່າສຸດແລ້ວ (ລ່າສຸດ: v{latest}).",
+  "currentVersion": "ເວີຊັນປັດຈຸບັນ: v{current}",
+  "downloadAndUpdate": "ດາວໂຫຼດ ແລະ ອັບເດດ ({tag})",
+  "releaseHistory": "ປະຫວັດເວີຊັນ ({count})",
+  "syncedHint": "ຊິງຄ໌ຈາກ GitHub ແລະ ບັນທຶກໃນແອັບ",
+  "installed": "ຕິດຕັ້ງແລ້ວ",
+  "latest": "ລ່າສຸດ",
+  "download": "ດາວໂຫຼດ ({ext})",
+  "openRelease": "ເປີດໜ້າເວີຊັນ",
+  "helpTitle": "ປຸ່ມລັດ ແລະ ເວີຊັນ",
+  "checkForUpdates": "ກວດສອບອັບເດດ…",
+  "customizeHotkeys": "ຕັ້ງຄ່າປຸ່ມລັດ…",
+  "certTitle": "ເຊື່ອຖືໃບຮັບຮອງໃນໂທລະສັບຂອງທ່ານ"
+}

@@ -1,6 +1,7 @@
 import { QRCodeSVG } from 'qrcode.react';
 import logo from '../assets/logo.webp';
 import { SHORTCUTS } from '../hooks/useShortcuts';
+import { useT } from '../lang';
 import { HOTKEY_GROUPS } from '../lib/hotkeys';
 import { useRuntimeStore } from '../store/useRuntimeStore';
 import { useStudioStore } from '../store/useStudioStore';
@@ -8,10 +9,11 @@ import { shortcutText } from './Menu';
 import { Button, Modal } from './ui';
 
 export function CertificateDialog({ onClose }: { onClose: () => void }) {
+  const t = useT('updates');
   const info = useRuntimeStore((state) => state.info);
   const url = info ? `${info.baseUrl}/ca.crt` : '';
   return (
-    <Modal title="Trust the certificate on your phone" width="max-w-2xl" onClose={onClose}>
+    <Modal title={t('certTitle')} width="max-w-2xl" onClose={onClose}>
       <div className="grid gap-5 select-text">
         <div className="flex items-center gap-4">
           <div className="shrink-0 rounded-md bg-white p-2">{url && <QRCodeSVG value={url} size={104} title="Certificate download" />}</div>
@@ -44,6 +46,8 @@ export function CertificateDialog({ onClose }: { onClose: () => void }) {
 }
 
 export function HelpDialog({ onClose }: { onClose: () => void }) {
+  const t = useT('updates');
+  const tCommon = useT('common');
   const info = useRuntimeStore((state) => state.info);
   const hotkeys = useStudioStore((state) => state.settings.hotkeys);
   const openDialog = useStudioStore((state) => state.openDialog);
@@ -54,14 +58,14 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
   );
   return (
     <Modal
-      title="Shortcuts and version"
+      title={t('helpTitle')}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={() => openDialog({ kind: 'updates' })}>Check for updates…</Button>
-          <Button onClick={() => openDialog({ kind: 'settings', tab: 'hotkeys' })}>Customize hotkeys…</Button>
+          <Button onClick={() => openDialog({ kind: 'updates' })}>{t('checkForUpdates')}</Button>
+          <Button onClick={() => openDialog({ kind: 'settings', tab: 'hotkeys' })}>{t('customizeHotkeys')}</Button>
           <Button tone="primary" onClick={onClose}>
-            Done
+            {tCommon('done')}
           </Button>
         </>
       }

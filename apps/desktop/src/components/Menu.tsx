@@ -1,5 +1,6 @@
 import { Check, ChevronRight } from 'lucide-react';
 import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { cx } from './ui';
 
 export type MenuEntry =
@@ -20,6 +21,7 @@ interface MenuProps {
   label: string;
   entries: MenuEntry[];
   placement?: 'below' | 'above';
+  align?: 'left' | 'right';
   triggerClass?: string;
   /** In a menu bar: opens on hover while another menu is open. */
   open?: boolean;
@@ -92,10 +94,12 @@ function MenuItems({ entries, onClose }: { entries: MenuEntry[]; onClose: () => 
   );
 }
 
-export function Menu({ trigger, label, entries, placement = 'below', triggerClass, open: controlled, onOpenChange, onHover }: MenuProps) {
+export function Menu({ trigger, label, entries, placement = 'below', align = 'left', triggerClass, open: controlled, onOpenChange, onHover }: MenuProps) {
   const [own, setOwn] = useState(false);
   const open = controlled ?? own;
   const root = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [coords, setCoords] = useState<{ left: number; top: number } | null>(null);
   const setOpen = (next: boolean) => {
     setOwn(next);
     onOpenChange?.(next);
@@ -105,13 +109,37 @@ export function Menu({ trigger, label, entries, placement = 'below', triggerClas
     close.current = () => setOpen(false);
   });
 
+  useLayoutEffect(() => {
+    if (!open) {
+      setCoords(null);
+      return;
+    }
+    const triggerEl = root.current;
+    const menuEl = menuRef.current;
+    if (!triggerEl) return;
+    const rect = triggerEl.getBoundingClientRect();
+    const menuW = menuEl?.offsetWidth ?? 190;
+    const menuH = menuEl?.offsetHeight ?? 200;
+    const rawLeft = align === 'right' ? rect.right - menuW : rect.left;
+    const rawTop = placement === 'above' ? rect.top - menuH - 4 : rect.bottom + 4;
+    const left = Math.max(8, Math.min(rawLeft, window.innerWidth - menuW - 8));
+    const top = Math.max(8, Math.min(rawTop, window.innerHeight - menuH - 8));
+    setCoords({ left, top });
+  }, [open, align, placement]);
+
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) close.current();
+      const target = event.target as Node;
+      if (!root.current?.contains(target) && !menuRef.current?.contains(target)) close.current();
     };
-    window.addEventListener('pointerdown', outside);
-    return () => window.removeEventListener('pointerdown', outside);
+    const onResize = () => close.current();
+    window.addEventListener('pointerdown', outside, true);
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('pointerdown', outside, true);
+      window.removeEventListener('resize', onResize);
+    };
   }, [open]);
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -123,7 +151,7 @@ export function Menu({ trigger, label, entries, placement = 'below', triggerClas
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     event.preventDefault();
     if (!open) return setOpen(true);
-    const items = [...(root.current?.querySelectorAll<HTMLButtonElement>('[role^=menuitem]:not(:disabled)') ?? [])];
+    const items = [...(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role^=menuitem]:not(:disabled)') ?? [])];
     const current = items.indexOf(document.activeElement as HTMLButtonElement);
     const next = event.key === 'ArrowDown' ? current + 1 : current <= 0 ? items.length - 1 : current - 1;
     items[next % items.length]?.focus();
@@ -141,18 +169,19 @@ export function Menu({ trigger, label, entries, placement = 'below', triggerClas
       >
         {trigger}
       </button>
-      {open && (
-        <div
-          role="menu"
-          aria-label={label}
-          className={cx(
-            'absolute left-0 z-50 min-w-52 rounded-lg border border-edge bg-panel p-1 shadow-xl',
-            placement === 'below' ? 'top-full mt-1' : 'bottom-full mb-1',
-          )}
-        >
-          <MenuItems entries={entries} onClose={() => setOpen(false)} />
-        </div>
-      )}
+      {open &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            aria-label={label}
+            style={coords ? { left: coords.left, top: coords.top } : { left: -9999, top: -9999 }}
+            className="fixed z-[100] min-w-44 rounded-lg border border-edge bg-panel p-1 shadow-2xl"
+          >
+            <MenuItems entries={entries} onClose={() => setOpen(false)} />
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
@@ -166,33 +195,37 @@ interface ContextMenuProps {
 
 export function ContextMenu({ position, label, entries, onClose }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
-  const [coords, setCoords] = useState(position);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const px = position?.x ?? null;
+  const py = position?.y ?? null;
+  const [coords, setCoords] = useState<{ x: number; y: number } | null>(null);
 
   useLayoutEffect(() => {
-    if (!position) {
+    if (px === null || py === null) {
       setCoords(null);
       return;
     }
     const el = menuRef.current;
     if (!el) {
-      setCoords(position);
+      setCoords({ x: px, y: py });
       return;
     }
     const { width, height } = el.getBoundingClientRect();
-    const x = Math.max(8, Math.min(position.x, window.innerWidth - width - 8));
-    const y = Math.max(8, Math.min(position.y, window.innerHeight - height - 8));
+    const x = Math.max(8, Math.min(px, window.innerWidth - width - 8));
+    const y = Math.max(8, Math.min(py, window.innerHeight - height - 8));
     setCoords({ x, y });
-  }, [position]);
+  }, [px, py]);
 
   useEffect(() => {
-    if (!position) return;
+    if (px === null || py === null) return;
     const onPointerDown = (event: PointerEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) onClose();
+      if (!menuRef.current?.contains(event.target as Node)) onCloseRef.current();
     };
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') onCloseRef.current();
     };
-    const onBlur = () => onClose();
+    const onBlur = () => onCloseRef.current();
     window.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('blur', onBlur);
@@ -201,20 +234,21 @@ export function ContextMenu({ position, label, entries, onClose }: ContextMenuPr
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('blur', onBlur);
     };
-  }, [position, onClose]);
+  }, [px, py]);
 
-  if (!position) return null;
-  const style = coords ?? position;
-  return (
+  if (px === null || py === null) return null;
+  const style = coords ?? { x: px, y: py };
+  return createPortal(
     <div
       ref={menuRef}
       role="menu"
       aria-label={label}
       style={{ left: style.x, top: style.y }}
-      className="fixed z-50 min-w-52 rounded-lg border border-edge bg-panel p-1 shadow-2xl"
+      className="fixed z-[100] min-w-52 rounded-lg border border-edge bg-panel p-1 shadow-2xl"
       onContextMenu={(event) => event.preventDefault()}
     >
-      <MenuItems entries={entries} onClose={onClose} />
-    </div>
+      <MenuItems entries={entries} onClose={() => onCloseRef.current()} />
+    </div>,
+    document.body,
   );
 }

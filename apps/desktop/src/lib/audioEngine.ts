@@ -11,6 +11,7 @@ interface Strip {
   delay: DelayNode;
   gain: GainNode;
   monitor: GainNode;
+  monitoring: boolean;
   analyser: AnalyserNode;
   samples: Float32Array<ArrayBuffer>;
   input: MediaStreamAudioSourceNode | null;
@@ -45,9 +46,8 @@ class AudioEngine {
     delay.connect(gain);
     gain.connect(analyser);
     gain.connect(this.master);
-    gain.connect(monitor);
-    monitor.connect(this.context.destination);
-    return { delay, gain, monitor, analyser, samples: new Float32Array(analyser.fftSize), input: null, stream: null, request: 0 };
+    // Keep monitor disconnected from speakers until explicitly enabled to prevent feedback/echo.
+    return { delay, gain, monitor, monitoring: false, analyser, samples: new Float32Array(analyser.fftSize), input: null, stream: null, request: 0 };
   }
 
   start(): void {
@@ -120,11 +120,22 @@ class AudioEngine {
     parameter.setTargetAtTime(value, this.context.currentTime, RAMP_SECONDS);
   }
 
-  private applyChannel(id: ChannelId, { volumeDb, muted, delayMs, monitor }: AudioChannel): void {
+  private applyChannel(id: ChannelId, { volumeDb, muted, delayMs, monitor, device }: AudioChannel): void {
     const strip = this.strips[id];
     this.ramp(strip.gain.gain, muted ? 0 : dbToGain(volumeDb));
     this.ramp(strip.delay.delayTime, Math.min(MAX_DELAY_SECONDS, Math.max(0, (delayMs || 0) / 1000)));
-    this.ramp(strip.monitor.gain, monitor ? 1 : 0);
+    // Never monitor desktop loopback back to the speakers — that creates an infinite echo/feedback loop.
+    const allowMonitor = Boolean(monitor) && !(id === 'desktop' && device === 'loopback');
+    if (allowMonitor && !strip.monitoring) {
+      strip.gain.connect(strip.monitor);
+      strip.monitor.connect(this.context.destination);
+      strip.monitoring = true;
+    } else if (!allowMonitor && strip.monitoring) {
+      strip.gain.disconnect(strip.monitor);
+      strip.monitor.disconnect();
+      strip.monitoring = false;
+    }
+    this.ramp(strip.monitor.gain, allowMonitor ? 1 : 0);
   }
 
   private connect(id: 'desktop' | 'mic', stream: MediaStream | null): void {

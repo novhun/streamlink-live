@@ -1,0 +1,15 @@
+{
+  "title": "ຕົວປະສົມສຽງ",
+  "desktop": "ສຽງຄອມພິວເຕີ",
+  "mic": "ໄມໂຄຣໂຟນ (USB)",
+  "phone": "ສຽງກ້ອງ Wi-Fi",
+  "muted": "ປິດສຽງ",
+  "mute": "ປິດສຽງ",
+  "unmute": "ເປີດສຽງ",
+  "resetVolume": "ຕັ້ງລະດັບສຽງຄືນ (0 dB)",
+  "resetVolumeHint": "ຄລິກສອງຄັ້ງເພື່ອຕັ້ງເປັນ 0 dB",
+  "monitorAudio": "ຟັງສຽງຕົວຢ່າງ",
+  "audioSettings": "ຕັ້ງຄ່າສຽງ…",
+  "channelActions": "ການຈັດການຊ່ອງສຽງ",
+  "rightClickHint": "{name} · ຄລິກຂວາສຳລັບຕົວເລືອກສຽງ"
+}

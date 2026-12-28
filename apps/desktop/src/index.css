@@ -2,6 +2,7 @@
 
 @theme {
   --color-base: #0f131a;
+  --color-well: #0f131a;
   --color-panel: #161c26;
   --color-raised: #1f2735;
   --color-line: #242d3d;
@@ -12,7 +13,41 @@
   --color-good: #10b981;
   --color-warn: #f59e0b;
   --color-bad: #ef4444;
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: system-ui, -apple-system, 'SF Pro Text', 'PingFang SC', 'Noto Sans Khmer', 'Khmer Sangam MN', 'Noto Sans Lao', 'Lao Sangam MN', 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Light theme tokens */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-base: #eef2f7;
+  --color-well: #e7edf5;
+  --color-panel: #ffffff;
+  --color-raised: #e2e8f0;
+  --color-line: #cbd5e1;
+  --color-edge: #94a3b8;
+  --color-ink: #0f172a;
+  --color-muted: #475569;
+  --color-accent: #2563eb;
+  --color-good: #059669;
+  --color-warn: #d97706;
+  --color-bad: #dc2626;
+}
+
+/* Liquid Glass theme tokens */
+:root[data-theme='glass'] {
+  color-scheme: dark;
+  --color-base: rgba(11, 18, 32, 0.44);
+  --color-well: rgba(14, 22, 38, 0.42);
+  --color-panel: rgba(24, 36, 58, 0.48);
+  --color-raised: rgba(255, 255, 255, 0.1);
+  --color-line: rgba(255, 255, 255, 0.16);
+  --color-edge: rgba(255, 255, 255, 0.28);
+  --color-ink: #f8fafc;
+  --color-muted: #bdd0e6;
+  --color-accent: #38bdf8;
+  --color-good: #10b981;
+  --color-warn: #f59e0b;
+  --color-bad: #f43f5e;
 }
 
 @layer base {
@@ -23,8 +58,22 @@
     color-scheme: dark;
     overflow: hidden;
   }
+  :root[data-theme='light'] body {
+    color-scheme: light;
+  }
   body {
     @apply bg-base text-ink text-[13px] leading-snug antialiased select-none;
+    transition: background-color 220ms ease, color 220ms ease;
+  }
+  :root.theme-transition *,
+  :root.theme-transition *::before,
+  :root.theme-transition *::after {
+    transition:
+      background-color 220ms ease,
+      border-color 220ms ease,
+      color 200ms ease,
+      box-shadow 240ms ease,
+      backdrop-filter 240ms ease !important;
   }
   button {
     @apply cursor-default;
@@ -39,6 +88,70 @@
   ::-webkit-scrollbar-thumb {
     @apply rounded-full bg-edge;
   }
+}
+
+/* Light mode contrast refinements for tinted active surfaces */
+:root[data-theme='light'] .bg-accent\/20 {
+  background-color: rgba(37, 99, 235, 0.14);
+  color: #1e3a8a;
+}
+:root[data-theme='light'] .text-sky-200,
+:root[data-theme='light'] .text-sky-300 {
+  color: #1d4ed8;
+}
+:root[data-theme='light'] .text-emerald-300 {
+  color: #047857;
+}
+:root[data-theme='light'] .text-red-100,
+:root[data-theme='light'] .text-red-200,
+:root[data-theme='light'] .text-red-300 {
+  color: #b91c1c;
+}
+:root[data-theme='light'] .text-amber-200,
+:root[data-theme='light'] .text-amber-300 {
+  color: #b45309;
+}
+:root[data-theme='light'] .fader::-webkit-slider-thumb {
+  background: linear-gradient(#475569, #475569) center / 12px 1px no-repeat, #ffffff;
+  border: 1px solid #94a3b8;
+}
+
+/* Liquid Glass ambient aurora backdrop and frosted translucent surfaces */
+:root[data-theme='glass'] body {
+  background-color: #060b16;
+  background-image:
+    radial-gradient(62% 52% at 14% 12%, rgba(56, 189, 248, 0.34), transparent 62%),
+    radial-gradient(54% 48% at 86% 18%, rgba(16, 185, 129, 0.28), transparent 62%),
+    radial-gradient(56% 52% at 72% 88%, rgba(99, 102, 241, 0.3), transparent 65%),
+    radial-gradient(45% 42% at 18% 84%, rgba(14, 165, 233, 0.24), transparent 60%),
+    linear-gradient(145deg, #070d1a 0%, #0b1426 52%, #07101f 100%);
+  background-attachment: fixed;
+}
+
+:root[data-theme='glass'] section[aria-label],
+:root[data-theme='glass'] [role='toolbar'],
+:root[data-theme='glass'] [role='menu'],
+:root[data-theme='glass'] dialog,
+:root[data-theme='glass'] footer[aria-label='Statistics'] {
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.08),
+    0 10px 30px rgba(0, 0, 0, 0.32);
+}
+
+:root[data-theme='glass'] dialog {
+  background: linear-gradient(155deg, rgba(28, 42, 68, 0.68), rgba(14, 22, 38, 0.62));
+}
+
+:root[data-theme='glass'] [role='menu'] {
+  background: linear-gradient(160deg, rgba(26, 39, 64, 0.78), rgba(14, 21, 36, 0.76));
+}
+
+:root[data-theme='glass'] .field {
+  background-color: rgba(8, 14, 26, 0.45);
+  backdrop-filter: blur(10px);
 }
 
 @utility field {

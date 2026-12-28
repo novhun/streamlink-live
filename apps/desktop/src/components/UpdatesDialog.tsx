@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import type { ReleaseEntry } from '../../electron/shared';
 import logo from '../assets/logo.webp';
 import bundledReleases from '../assets/releases.json';
+import { useT } from '../lang';
 import { useRuntimeStore } from '../store/useRuntimeStore';
 import { Button, cx, Modal } from './ui';
 
@@ -42,6 +43,8 @@ function mergeReleases(github: ReleaseEntry[], local: BundledRelease[]): Release
 }
 
 export function UpdatesDialog({ onClose }: { onClose: () => void }) {
+  const t = useT('updates');
+  const tCommon = useT('common');
   const updates = useRuntimeStore((state) => state.updates);
   const checking = useRuntimeStore((state) => state.checkingUpdates);
   const checkUpdates = useRuntimeStore((state) => state.checkUpdates);
@@ -62,20 +65,20 @@ export function UpdatesDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal
-      title="Software Updates & Releases"
+      title={t('title')}
       width="max-w-2xl"
       onClose={onClose}
       footer={
         <>
           <Button disabled={checking} onClick={() => void checkUpdates()}>
             <RefreshCw size={14} className={checking ? 'animate-spin' : undefined} />
-            {checking ? 'Checking…' : 'Check again'}
+            {checking ? t('checking') : t('checkAgain')}
           </Button>
           <Button onClick={() => openDownloadWindow(`${repoUrl}/releases`)}>
-            <ExternalLink size={14} /> All GitHub Releases
+            <ExternalLink size={14} /> {t('allGithubReleases')}
           </Button>
           <Button tone="primary" onClick={onClose}>
-            Done
+            {tCommon('done')}
           </Button>
         </>
       }
@@ -95,10 +98,10 @@ export function UpdatesDialog({ onClose }: { onClose: () => void }) {
                 {updates?.updateAvailable ? (
                   <>
                     <ArrowUpCircle size={16} className="text-sky-300" />
-                    <span>Update available: v{updates.latestVersion}</span>
+                    <span>{t('updateAvailable', { version: updates.latestVersion ?? '' })}</span>
                   </>
                 ) : checking ? (
-                  <span>Checking GitHub Releases…</span>
+                  <span>{t('checkingGithub')}</span>
                 ) : (
                   <>
                     <CheckCircle2 size={16} className="text-good" />
@@ -108,12 +111,12 @@ export function UpdatesDialog({ onClose }: { onClose: () => void }) {
               </div>
               <p className="text-xs text-muted">
                 {updates?.updateAvailable
-                  ? `You are currently running v${currentVersion}. Download the latest installer below.`
+                  ? t('updateSubtext', { current: currentVersion })
                   : updates?.error
                     ? updates.error
                     : updates?.latestVersion
-                      ? `You are up to date (latest release: v${updates.latestVersion}).`
-                      : `Current version: v${currentVersion}`}
+                      ? t('upToDate', { latest: updates.latestVersion })
+                      : t('currentVersion', { current: currentVersion })}
               </p>
             </div>
           </div>
@@ -122,7 +125,7 @@ export function UpdatesDialog({ onClose }: { onClose: () => void }) {
               tone="primary"
               onClick={() => openDownloadWindow(latest.recommendedAsset?.url ?? latest.htmlUrl)}
             >
-              <Download size={14} /> Download &amp; Update ({latest.tag})
+              <Download size={14} /> {t('downloadAndUpdate', { tag: latest.tag })}
             </Button>
           )}
         </div>
@@ -130,8 +133,8 @@ export function UpdatesDialog({ onClose }: { onClose: () => void }) {
         {/* Version list & release notes */}
         <section className="grid gap-2.5">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">Release History ({releases.length})</h3>
-            <span className="text-xs text-muted">Synced from GitHub &amp; local changelog</span>
+            <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">{t('releaseHistory', { count: releases.length })}</h3>
+            <span className="text-xs text-muted">{t('syncedHint')}</span>
           </div>
           <div className="grid gap-2.5">
             {releases.map((release, index) => {
@@ -145,12 +148,12 @@ export function UpdatesDialog({ onClose }: { onClose: () => void }) {
                       {release.date && <span className="text-xs text-muted">{release.date}</span>}
                       {isCurrent && (
                         <span className="rounded-full border border-good/40 bg-good/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
-                          Installed
+                          {t('installed')}
                         </span>
                       )}
                       {isLatest && !isCurrent && (
                         <span className="rounded-full border border-accent/50 bg-accent/20 px-2 py-0.5 text-[11px] font-medium text-sky-200">
-                          Latest
+                          {t('latest')}
                         </span>
                       )}
                     </div>
@@ -161,12 +164,12 @@ export function UpdatesDialog({ onClose }: { onClose: () => void }) {
                           onClick={() => openDownloadWindow(release.recommendedAsset!.url)}
                         >
                           <Download size={13} />
-                          Download ({release.recommendedAsset.name.split('.').at(-1)?.toUpperCase()})
+                          {t('download', { ext: release.recommendedAsset.name.split('.').at(-1)?.toUpperCase() ?? '' })}
                           {release.recommendedAsset.size > 0 && ` · ${formatBytes(release.recommendedAsset.size)}`}
                         </Button>
                       )}
                       <Button onClick={() => openDownloadWindow(release.htmlUrl)}>
-                        <ExternalLink size={13} /> Open Release
+                        <ExternalLink size={13} /> {t('openRelease')}
                       </Button>
                     </div>
                   </div>

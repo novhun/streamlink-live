@@ -10,9 +10,11 @@ import {
   Globe,
   Image,
   Keyboard,
+  Languages,
   LayoutGrid,
   Maximize,
   Monitor,
+  Moon,
   Move,
   Plus,
   Radio,
@@ -24,13 +26,16 @@ import {
   Sliders,
   Smartphone,
   Sparkles,
+  Sun,
   Type,
   Undo2,
 } from 'lucide-react';
+import { LOCALES, useT } from '../lang';
 import { isPortraitResolution } from '../lib/geometry';
 import { toggleOutput } from '../lib/outputs';
 import { isOutputActive, useRuntimeStore } from '../store/useRuntimeStore';
 import { selectedSource, useStudioStore } from '../store/useStudioStore';
+import type { ThemeMode } from '../types';
 import { Menu } from './Menu';
 import { cx, IconButton } from './ui';
 
@@ -38,7 +43,17 @@ function Divider() {
   return <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-line" />;
 }
 
+const THEME_ICON: Record<ThemeMode, typeof Moon> = {
+  dark: Moon,
+  light: Sun,
+  system: Monitor,
+  glass: Sparkles,
+};
+
 export function Toolbar() {
+  const t = useT('toolbar');
+  const tCommon = useT('common');
+  const tSrc = useT('sources');
   const studio = useStudioStore();
   const outputs = useRuntimeStore((state) => state.outputs);
   const updates = useRuntimeStore((state) => state.updates);
@@ -50,11 +65,14 @@ export function Toolbar() {
   const virtualcam = isOutputActive(outputs.virtualcam);
   const busy = streaming || recording || virtualcam;
   const portrait = isPortraitResolution(studio.settings.video.resolution);
+  const { theme, language } = studio.settings.ui;
+  const ThemeIcon = THEME_ICON[theme];
+  const currentLocale = LOCALES.find((loc) => loc.code === language) ?? LOCALES[0]!;
 
   return (
     <div
       role="toolbar"
-      aria-label="Studio toolbar"
+      aria-label={t('ariaLabel')}
       className="flex h-9 shrink-0 items-center gap-1 border-b border-line bg-panel/85 px-2.5"
     >
       {/* Broadcast quick buttons */}
@@ -62,7 +80,7 @@ export function Toolbar() {
         type="button"
         disabled={!streaming && !studio.armed.stream}
         aria-pressed={streaming}
-        title={streaming ? 'Stop streaming' : 'Start streaming'}
+        title={streaming ? t('stopStreaming') : t('startStreaming')}
         className={cx(
           'inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium whitespace-nowrap disabled:pointer-events-none disabled:opacity-40',
           streaming ? 'border-bad bg-bad text-white' : 'border-line bg-raised text-ink hover:border-edge',
@@ -70,13 +88,13 @@ export function Toolbar() {
         onClick={() => toggleOutput('stream')}
       >
         <Radio size={13} />
-        <span>{streaming ? 'Live' : 'Stream'}</span>
+        <span>{streaming ? t('live') : t('stream')}</span>
       </button>
       <button
         type="button"
         disabled={!recording && !studio.armed.record}
         aria-pressed={recording}
-        title={recording ? 'Stop recording' : 'Start recording'}
+        title={recording ? t('stopRecording') : t('startRecording')}
         className={cx(
           'inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium whitespace-nowrap disabled:pointer-events-none disabled:opacity-40',
           recording ? 'border-bad/80 bg-bad/25 text-red-200' : 'border-line bg-raised text-ink hover:border-edge',
@@ -84,10 +102,10 @@ export function Toolbar() {
         onClick={() => toggleOutput('record')}
       >
         <Circle size={12} className={recording ? 'fill-bad text-bad' : undefined} />
-        <span>{recording ? 'Recording' : 'Record'}</span>
+        <span>{recording ? t('recording') : t('record')}</span>
       </button>
       <IconButton
-        label={virtualcam ? 'Stop virtual camera' : 'Start virtual camera'}
+        label={virtualcam ? t('stopVirtualCam') : t('startVirtualCam')}
         aria-pressed={virtualcam}
         className={cx('border border-transparent', virtualcam && 'border-accent/60 bg-accent/20 text-sky-200')}
         onClick={() => toggleOutput('virtualcam')}
@@ -99,44 +117,44 @@ export function Toolbar() {
 
       {/* Quick Add Source menu */}
       <Menu
-        label="Add source"
+        label={t('addSource')}
         trigger={
           <span className="inline-flex items-center gap-1">
             <Plus size={14} />
-            <span>Add Source</span>
+            <span>{t('addSource')}</span>
             <ChevronDown size={12} className="opacity-70" />
           </span>
         }
         triggerClass="inline-flex h-7 items-center rounded-md border border-line bg-raised px-2 text-xs font-medium text-ink hover:border-edge"
         entries={[
-          { label: 'Display Capture', icon: <Monitor size={14} />, run: () => studio.addSource('display') },
-          { label: 'Window Capture', icon: <AppWindow size={14} />, run: () => studio.addSource('window') },
-          { label: 'Wi-Fi Camera (Phone)', icon: <Smartphone size={14} />, run: () => studio.addSource('wificam') },
-          { label: 'Network Camera', icon: <Cctv size={14} />, run: () => studio.addSource('ipcam') },
-          { label: 'Local Webcam', icon: <Camera size={14} />, run: () => studio.addSource('webcam') },
+          { label: tSrc('type_display'), icon: <Monitor size={14} />, run: () => studio.addSource('display') },
+          { label: tSrc('type_window'), icon: <AppWindow size={14} />, run: () => studio.addSource('window') },
+          { label: tSrc('type_wificam'), icon: <Smartphone size={14} />, run: () => studio.addSource('wificam') },
+          { label: tSrc('type_ipcam'), icon: <Cctv size={14} />, run: () => studio.addSource('ipcam') },
+          { label: tSrc('type_webcam'), icon: <Camera size={14} />, run: () => studio.addSource('webcam') },
           'separator',
-          { label: 'Logo Overlay', icon: <Image size={14} />, run: () => studio.addSource('image') },
-          { label: 'Text Overlay', icon: <Type size={14} />, run: () => studio.addSource('text') },
-          { label: 'Browser Overlay', icon: <Globe size={14} />, run: () => studio.addSource('browser') },
+          { label: tSrc('type_image'), icon: <Image size={14} />, run: () => studio.addSource('image') },
+          { label: tSrc('type_text'), icon: <Type size={14} />, run: () => studio.addSource('text') },
+          { label: tSrc('type_browser'), icon: <Globe size={14} />, run: () => studio.addSource('browser') },
         ]}
       />
 
       <Divider />
 
       {/* Undo / Redo / Source tools */}
-      <IconButton label="Undo" disabled={studio.past.length === 0} onClick={studio.undo}>
+      <IconButton label={t('undo')} disabled={studio.past.length === 0} onClick={studio.undo}>
         <Undo2 size={15} />
       </IconButton>
-      <IconButton label="Redo" disabled={studio.future.length === 0} onClick={studio.redo}>
+      <IconButton label={t('redo')} disabled={studio.future.length === 0} onClick={studio.redo}>
         <Redo2 size={15} />
       </IconButton>
-      <IconButton label="Source effects" disabled={!source} onClick={() => source && studio.openDialog({ kind: 'effects', sourceId: source.id })}>
+      <IconButton label={t('effects')} disabled={!source} onClick={() => source && studio.openDialog({ kind: 'effects', sourceId: source.id })}>
         <Sparkles size={15} />
       </IconButton>
-      <IconButton label="Source transform" disabled={!source} onClick={() => source && studio.openDialog({ kind: 'transform', sourceId: source.id })}>
+      <IconButton label={t('transform')} disabled={!source} onClick={() => source && studio.openDialog({ kind: 'transform', sourceId: source.id })}>
         <Move size={15} />
       </IconButton>
-      <IconButton label="Fit source to screen" disabled={!source || source.locked} onClick={() => source && studio.fitToScreen(source.id)}>
+      <IconButton label={t('fit')} disabled={!source || source.locked} onClick={() => source && studio.fitToScreen(source.id)}>
         <Maximize size={15} />
       </IconButton>
 
@@ -144,7 +162,7 @@ export function Toolbar() {
 
       {/* Layout & Orientation */}
       <IconButton
-        label={portrait ? 'Switch to 16:9 Landscape' : 'Switch to 9:16 Portrait'}
+        label={portrait ? t('switchLandscape') : t('switchPortrait')}
         aria-pressed={portrait}
         disabled={busy}
         className={cx('border border-transparent', portrait && 'border-accent/60 bg-accent/20 text-sky-200')}
@@ -153,7 +171,7 @@ export function Toolbar() {
         {portrait ? <RectangleVertical size={15} /> : <RectangleHorizontal size={15} />}
       </IconButton>
       <IconButton
-        label="Toggle studio mode"
+        label={t('studioMode')}
         aria-pressed={studio.studioMode}
         className={cx('border border-transparent', studio.studioMode && 'border-accent/60 bg-accent/20 text-sky-200')}
         onClick={() => studio.setStudioMode(!studio.studioMode)}
@@ -161,7 +179,7 @@ export function Toolbar() {
         <Columns2 size={15} />
       </IconButton>
       <IconButton
-        label="Toggle inline multiview"
+        label={t('multiview')}
         aria-pressed={studio.multiview}
         className={cx('border border-transparent', studio.multiview && 'border-accent/60 bg-accent/20 text-sky-200')}
         onClick={studio.toggleMultiview}
@@ -169,7 +187,7 @@ export function Toolbar() {
         <LayoutGrid size={15} />
       </IconButton>
       <IconButton
-        label={multiviewWindow ? 'Close multiview window' : 'Open multiview window'}
+        label={multiviewWindow ? t('closeMultiviewWindow') : t('openMultiviewWindow')}
         aria-pressed={multiviewWindow}
         className={cx('border border-transparent', multiviewWindow && 'border-accent/60 bg-accent/20 text-sky-200')}
         onClick={() => setMultiviewWindow(!multiviewWindow)}
@@ -177,7 +195,7 @@ export function Toolbar() {
         <ExternalLink size={15} />
       </IconButton>
       <IconButton
-        label="Toggle safe areas"
+        label={t('safeAreas')}
         aria-pressed={studio.safeAreas}
         className={cx('border border-transparent', studio.safeAreas && 'border-accent/60 bg-accent/20 text-sky-200')}
         onClick={studio.toggleSafeAreas}
@@ -187,29 +205,66 @@ export function Toolbar() {
 
       <span className="flex-1" />
 
+      {/* Theme & Language quick switchers */}
+      <Menu
+        label={tCommon('theme')}
+        align="right"
+        trigger={
+          <span className="inline-flex items-center gap-1">
+            <ThemeIcon size={14} />
+            <ChevronDown size={11} className="opacity-70" />
+          </span>
+        }
+        triggerClass="inline-flex h-7 items-center rounded-md px-2 text-xs text-muted transition-colors duration-150 hover:bg-raised hover:text-ink"
+        entries={[
+          { label: tCommon('themeDark'), icon: <Moon size={14} />, checked: theme === 'dark', run: () => studio.updateSettings('ui', { theme: 'dark' }) },
+          { label: tCommon('themeLight'), icon: <Sun size={14} />, checked: theme === 'light', run: () => studio.updateSettings('ui', { theme: 'light' }) },
+          { label: tCommon('themeSystem'), icon: <Monitor size={14} />, checked: theme === 'system', run: () => studio.updateSettings('ui', { theme: 'system' }) },
+          { label: tCommon('themeGlass'), icon: <Sparkles size={14} />, checked: theme === 'glass', run: () => studio.updateSettings('ui', { theme: 'glass' }) },
+        ]}
+      />
+      <Menu
+        label={tCommon('language')}
+        align="right"
+        trigger={
+          <span className="inline-flex items-center gap-1">
+            <Languages size={14} />
+            <span className="font-mono text-[11px]">{currentLocale.short}</span>
+          </span>
+        }
+        triggerClass="inline-flex h-7 items-center rounded-md px-2 text-xs text-muted transition-colors duration-150 hover:bg-raised hover:text-ink"
+        entries={LOCALES.map((loc) => ({
+          label: loc.nativeName,
+          checked: language === loc.code,
+          run: () => studio.updateSettings('ui', { language: loc.code }),
+        }))}
+      />
+
+      <Divider />
+
       {/* Quick settings & updates */}
       {updates?.updateAvailable && updates.latestVersion ? (
         <button
           type="button"
-          title={`Update available: v${updates.latestVersion}`}
+          title={t('updatePill', { version: updates.latestVersion })}
           className="inline-flex h-7 items-center gap-1.5 rounded-md border border-accent bg-accent/20 px-2.5 text-xs font-medium whitespace-nowrap text-sky-200 hover:bg-accent/30"
           onClick={() => studio.openDialog({ kind: 'updates' })}
         >
           <ArrowUpCircle size={14} />
-          <span>Update v{updates.latestVersion}</span>
+          <span>{t('updatePill', { version: updates.latestVersion })}</span>
         </button>
       ) : (
-        <IconButton label="Check for updates & release history" onClick={() => studio.openDialog({ kind: 'updates' })}>
+        <IconButton label={t('checkUpdates')} onClick={() => studio.openDialog({ kind: 'updates' })}>
           <ArrowUpCircle size={15} />
         </IconButton>
       )}
-      <IconButton label="Audio settings" onClick={() => studio.openDialog({ kind: 'settings', tab: 'audio' })}>
+      <IconButton label={t('audioSettings')} onClick={() => studio.openDialog({ kind: 'settings', tab: 'audio' })}>
         <Sliders size={15} />
       </IconButton>
-      <IconButton label="Hotkeys" onClick={() => studio.openDialog({ kind: 'settings', tab: 'hotkeys' })}>
+      <IconButton label={t('hotkeys')} onClick={() => studio.openDialog({ kind: 'settings', tab: 'hotkeys' })}>
         <Keyboard size={15} />
       </IconButton>
-      <IconButton label="Settings" onClick={() => studio.openDialog({ kind: 'settings' })}>
+      <IconButton label={t('settings')} onClick={() => studio.openDialog({ kind: 'settings' })}>
         <Settings size={15} />
       </IconButton>
     </div>

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, net, protocol, session, shell, systemPreferences } from 'electron';
+import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeTheme, net, protocol, session, shell, systemPreferences } from 'electron';
 import { existsSync, statSync } from 'node:fs';
 import { join, normalize, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -310,6 +310,17 @@ function registerIpc(): void {
   });
 
   ipcMain.on('set-live', (_event, value: boolean) => (live = value));
+  ipcMain.on('set-theme', (_event, theme: 'dark' | 'light' | 'system' | 'glass') => {
+    nativeTheme.themeSource = theme === 'glass' ? 'dark' : theme;
+    if (!isMac && studio && !studio.isDestroyed()) {
+      const dark = theme === 'dark' || theme === 'glass' || (theme === 'system' && nativeTheme.shouldUseDarkColors);
+      studio.setTitleBarOverlay({
+        color: dark ? '#0f131a' : '#eef2f7',
+        symbolColor: dark ? '#cbd5e1' : '#334155',
+        height: 36,
+      });
+    }
+  });
   ipcMain.on('sync-menu', (_event, state: NativeMenuState) => setNativeMenu(state));
   ipcMain.on('toggle-full-screen', () => studio?.setFullScreen(!studio.isFullScreen()));
   ipcMain.on('quit', () => void requestQuit());

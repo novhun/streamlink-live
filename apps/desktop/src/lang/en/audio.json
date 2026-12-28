@@ -1,0 +1,15 @@
+{
+  "title": "Audio Mixer",
+  "desktop": "Desktop Audio",
+  "mic": "Mic/Aux (USB)",
+  "phone": "Wi-Fi Camera Audio",
+  "muted": "Muted",
+  "mute": "Mute",
+  "unmute": "Unmute",
+  "resetVolume": "Reset volume (0 dB)",
+  "resetVolumeHint": "Double-click to reset to 0 dB",
+  "monitorAudio": "Monitor audio",
+  "audioSettings": "Audio settings…",
+  "channelActions": "Audio channel actions",
+  "rightClickHint": "{name} · Right-click for audio options"
+}

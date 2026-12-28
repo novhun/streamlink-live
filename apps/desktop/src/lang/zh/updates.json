@@ -1,0 +1,22 @@
+{
+  "title": "软件更新与版本历史",
+  "checkAgain": "重新检查",
+  "checking": "检查中…",
+  "allGithubReleases": "查看所有 GitHub 版本",
+  "updateAvailable": "发现新版本：v{version}",
+  "checkingGithub": "正在检查 GitHub Releases…",
+  "updateSubtext": "当前版本为 v{current}，点击下方下载最新安装包。",
+  "upToDate": "已是最新版本（最新发行版：v{latest}）。",
+  "currentVersion": "当前版本：v{current}",
+  "downloadAndUpdate": "下载并更新 ({tag})",
+  "releaseHistory": "版本历史 ({count})",
+  "syncedHint": "同步自 GitHub 与本地更新日志",
+  "installed": "当前安装",
+  "latest": "最新",
+  "download": "下载 ({ext})",
+  "openRelease": "打开发行页",
+  "helpTitle": "快捷键与版本信息",
+  "checkForUpdates": "检查更新…",
+  "customizeHotkeys": "自定义快捷键…",
+  "certTitle": "在手机上信任证书"
+}

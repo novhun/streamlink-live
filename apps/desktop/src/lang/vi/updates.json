@@ -1,0 +1,22 @@
+{
+  "title": "Cập nhật phần mềm & Phiên bản",
+  "checkAgain": "Kiểm tra lại",
+  "checking": "Đang kiểm tra…",
+  "allGithubReleases": "Tất cả bản phát hành GitHub",
+  "updateAvailable": "Có bản cập nhật mới: v{version}",
+  "checkingGithub": "Đang kiểm tra GitHub Releases…",
+  "updateSubtext": "Bạn đang dùng v{current}. Tải xuống trình cài đặt mới nhất bên dưới.",
+  "upToDate": "Bạn đang dùng bản mới nhất (phát hành mới nhất: v{latest}).",
+  "currentVersion": "Phiên bản hiện tại: v{current}",
+  "downloadAndUpdate": "Tải xuống & Cập nhật ({tag})",
+  "releaseHistory": "Lịch sử phiên bản ({count})",
+  "syncedHint": "Đồng bộ từ GitHub & nhật ký thay đổi cục bộ",
+  "installed": "Đang cài",
+  "latest": "Mới nhất",
+  "download": "Tải về ({ext})",
+  "openRelease": "Mở bản phát hành",
+  "helpTitle": "Phím tắt & phiên bản",
+  "checkForUpdates": "Kiểm tra cập nhật…",
+  "customizeHotkeys": "Tùy chỉnh phím tắt…",
+  "certTitle": "Tin cậy chứng chỉ trên điện thoại"
+}

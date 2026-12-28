@@ -40,6 +40,8 @@ export interface NativeMenuState {
   multiviewWindow: boolean;
   safeAreas: boolean;
   portrait: boolean;
+  theme: 'dark' | 'light' | 'system' | 'glass';
+  language: 'en' | 'km' | 'zh' | 'lo' | 'vi';
   streaming: boolean;
   recording: boolean;
   virtualcam: boolean;
@@ -81,7 +83,7 @@ export interface UpdateCheckResult {
 }
 
 export type MenuCommand =
-  | { type: 'settings'; tab?: 'stream' | 'video' | 'recording' | 'audio' | 'camera' | 'hotkeys' }
+  | { type: 'settings'; tab?: 'stream' | 'video' | 'recording' | 'audio' | 'appearance' | 'camera' | 'hotkeys' }
   | { type: 'open-recordings' }
   | { type: 'undo' }
   | { type: 'redo' }
@@ -97,6 +99,8 @@ export type MenuCommand =
   | { type: 'source-move'; offset: -1 | 1 }
   | { type: 'source-remove' }
   | { type: 'set-orientation'; portrait: boolean }
+  | { type: 'set-theme'; theme: 'dark' | 'light' | 'system' | 'glass' }
+  | { type: 'set-language'; language: 'en' | 'km' | 'zh' | 'lo' | 'vi' }
   | { type: 'toggle-studio-mode' }
   | { type: 'toggle-multiview' }
   | { type: 'toggle-multiview-window' }
@@ -134,6 +138,7 @@ export interface DesktopBridge {
   onBrowserFrame(callback: (frame: BrowserFrame) => void): () => void;
   onBrowserError(callback: (id: string, message: string) => void): () => void;
   setLive(live: boolean): void;
+  setTheme(theme: 'dark' | 'light' | 'system' | 'glass'): void;
   syncMenu(state: NativeMenuState): void;
   onMenuCommand(callback: (command: MenuCommand) => void): () => void;
   onPrepareQuit(callback: () => Promise<void>): () => void;

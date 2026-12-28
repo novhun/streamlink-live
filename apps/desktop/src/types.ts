@@ -163,12 +163,15 @@ export type StreamService = 'youtube' | 'facebook' | 'tiktok' | 'custom';
 export type EncoderChoice = 'auto' | 'h264_videotoolbox' | 'h264_nvenc' | 'h264_amf' | 'libx264';
 export type Resolution = '1280x720' | '1920x1080' | '720x1280' | '1080x1920';
 export type Orientation = 'landscape' | 'portrait';
+export type ThemeMode = 'dark' | 'light' | 'system' | 'glass';
+export type LanguageCode = 'en' | 'km' | 'zh' | 'lo' | 'vi';
 
 export interface StudioSettings {
   stream: { service: StreamService; server: string; key: string };
   video: { resolution: Resolution; fps: 30 | 60; bitrate: number; encoder: EncoderChoice };
   recording: { directory: string; container: 'mp4' | 'mkv'; bitrate: number };
   audio: { bitrate: AudioBitrate; noiseSuppression: boolean; echoCancellation: boolean; autoGainControl: boolean };
+  ui: { theme: ThemeMode; language: LanguageCode };
   network: { preferredIp: string };
   hotkeys: Hotkeys;
 }

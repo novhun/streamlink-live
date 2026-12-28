@@ -1,0 +1,23 @@
+{
+  "livePreview": "Live preview",
+  "live": "LIVE",
+  "ready": "READY",
+  "preview": "PREVIEW",
+  "program": "PROGRAM",
+  "phoneCam": "Phone Cam (Wi-Fi)",
+  "effects": "Effects",
+  "transform": "Transform",
+  "fitToScreen": "Fit to Screen",
+  "landscape": "16:9 Landscape",
+  "portrait": "9:16 Portrait",
+  "orientationBusyHint": "Stop streaming and recording to switch orientation",
+  "orientationSwitchHint": "Switch between 16:9 Landscape and 9:16 Portrait",
+  "muteScene": "Mute Scene",
+  "unmuteScene": "Unmute Scene",
+  "multiview": "Multiview",
+  "multiviewWindow": "Multiview Window",
+  "openMultiviewWindow": "Open Multiview in a separate window",
+  "takeLive": "Take Live",
+  "studioMode": "Studio Mode",
+  "fullScreen": "Full screen"
+}

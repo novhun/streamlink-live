@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { useT } from '../lang';
 import { DEFAULT_EFFECTS, EFFECT_PRESETS, hasActiveEffects, presetEffects } from '../lib/effects';
 import { useStudioStore } from '../store/useStudioStore';
 import type { EffectPreset, Source, SourceEffects } from '../types';
@@ -34,6 +35,8 @@ function SliderRow({ label, value, unit, min, max, step = 1, onChange }: SliderR
 }
 
 export function EffectsDialog({ source, onClose }: { source: Source; onClose: () => void }) {
+  const t = useT('effects');
+  const tCommon = useT('common');
   const { checkpoint, setEffects, resetEffects } = useStudioStore.getState();
   const savedCheckpoint = useRef(false);
   const effects: SourceEffects = { ...DEFAULT_EFFECTS, ...source.effects };
@@ -56,23 +59,23 @@ export function EffectsDialog({ source, onClose }: { source: Source; onClose: ()
 
   return (
     <Modal
-      title={`Effects: ${source.name}`}
+      title={t('title', { name: source.name })}
       width="max-w-2xl"
       onClose={onClose}
       footer={
         <>
           <Button disabled={!hasActiveEffects(effects)} onClick={() => resetEffects(source.id)}>
-            Reset effects
+            {t('resetEffects')}
           </Button>
           <Button tone="primary" onClick={onClose}>
-            Done
+            {tCommon('done')}
           </Button>
         </>
       }
     >
       <div className="grid max-h-[65vh] gap-5 overflow-y-auto pr-1">
         <section>
-          <div className="mb-2 text-xs font-medium text-muted">Presets</div>
+          <div className="mb-2 text-xs font-medium text-muted">{t('presets')}</div>
           <div className="flex flex-wrap gap-1.5">
             {EFFECT_PRESETS.map((preset) => {
               const active = effects.preset === preset.id && (preset.id !== 'none' || !hasActiveEffects(effects));
@@ -87,7 +90,7 @@ export function EffectsDialog({ source, onClose }: { source: Source; onClose: ()
                   )}
                   onClick={() => applyPreset(preset.id)}
                 >
-                  {preset.label}
+                  {t(`preset_${preset.id}`)}
                 </button>
               );
             })}
@@ -95,23 +98,23 @@ export function EffectsDialog({ source, onClose }: { source: Source; onClose: ()
         </section>
 
         <section className="grid grid-cols-2 gap-x-5 gap-y-3">
-          <SliderRow label="Brightness" value={effects.brightness} unit="%" min={0} max={200} onChange={(brightness) => change({ brightness })} />
-          <SliderRow label="Contrast" value={effects.contrast} unit="%" min={0} max={200} onChange={(contrast) => change({ contrast })} />
-          <SliderRow label="Saturation" value={effects.saturate} unit="%" min={0} max={200} onChange={(saturate) => change({ saturate })} />
-          <SliderRow label="Hue shift" value={effects.hueRotate} unit="°" min={-180} max={180} onChange={(hueRotate) => change({ hueRotate })} />
+          <SliderRow label={t('brightness')} value={effects.brightness} unit="%" min={0} max={200} onChange={(brightness) => change({ brightness })} />
+          <SliderRow label={t('contrast')} value={effects.contrast} unit="%" min={0} max={200} onChange={(contrast) => change({ contrast })} />
+          <SliderRow label={t('saturation')} value={effects.saturate} unit="%" min={0} max={200} onChange={(saturate) => change({ saturate })} />
+          <SliderRow label={t('hueShift')} value={effects.hueRotate} unit="°" min={-180} max={180} onChange={(hueRotate) => change({ hueRotate })} />
         </section>
 
         <section className="grid grid-cols-2 gap-x-5 gap-y-3 border-t border-line pt-4">
-          <SliderRow label="Blur" value={effects.blur} unit="px" min={0} max={30} onChange={(blur) => change({ blur })} />
-          <SliderRow label="Vignette" value={effects.vignette} unit="%" min={0} max={100} onChange={(vignette) => change({ vignette })} />
-          <SliderRow label="Grayscale" value={effects.grayscale} unit="%" min={0} max={100} onChange={(grayscale) => change({ grayscale })} />
-          <SliderRow label="Sepia" value={effects.sepia} unit="%" min={0} max={100} onChange={(sepia) => change({ sepia })} />
-          <SliderRow label="Invert" value={effects.invert} unit="%" min={0} max={100} onChange={(invert) => change({ invert })} />
+          <SliderRow label={t('blur')} value={effects.blur} unit="px" min={0} max={30} onChange={(blur) => change({ blur })} />
+          <SliderRow label={t('vignette')} value={effects.vignette} unit="%" min={0} max={100} onChange={(vignette) => change({ vignette })} />
+          <SliderRow label={t('grayscale')} value={effects.grayscale} unit="%" min={0} max={100} onChange={(grayscale) => change({ grayscale })} />
+          <SliderRow label={t('sepia')} value={effects.sepia} unit="%" min={0} max={100} onChange={(sepia) => change({ sepia })} />
+          <SliderRow label={t('invert')} value={effects.invert} unit="%" min={0} max={100} onChange={(invert) => change({ invert })} />
         </section>
 
         <section className="grid grid-cols-3 items-end gap-4 border-t border-line pt-4">
-          <SliderRow label="Border" value={effects.borderWidth} unit="px" min={0} max={24} onChange={(borderWidth) => change({ borderWidth })} />
-          <Field label="Border color">
+          <SliderRow label={t('border')} value={effects.borderWidth} unit="px" min={0} max={24} onChange={(borderWidth) => change({ borderWidth })} />
+          <Field label={t('borderColor')}>
             {(id) => (
               <div className="flex items-center gap-2">
                 <input
@@ -126,19 +129,19 @@ export function EffectsDialog({ source, onClose }: { source: Source; onClose: ()
             )}
           </Field>
           <div className="flex h-8 items-center">
-            <Switch compact label="Drop shadow" checked={effects.shadow} onChange={(shadow) => change({ shadow })} />
+            <Switch compact label={t('dropShadow')} checked={effects.shadow} onChange={(shadow) => change({ shadow })} />
           </div>
         </section>
 
         <section className="grid gap-3 border-t border-line pt-4">
           <div className="flex items-center justify-between gap-3">
-            <Switch compact label="CC Light Sweep" checked={effects.lightSweep} onChange={(lightSweep) => change({ lightSweep })} />
+            <Switch compact label={t('lightSweep')} checked={effects.lightSweep} onChange={(lightSweep) => change({ lightSweep })} />
             {effects.lightSweep && (
               <div className="flex items-center gap-2">
-                <span className="text-xs text-muted">Sweep color</span>
+                <span className="text-xs text-muted">{t('sweepColor')}</span>
                 <input
                   type="color"
-                  aria-label="Light sweep color"
+                  aria-label={t('sweepColor')}
                   value={effects.lightSweepColor}
                   className="h-7 w-9 cursor-pointer rounded border border-line bg-well p-0.5"
                   onChange={(event) => change({ lightSweepColor: event.target.value })}
@@ -149,10 +152,10 @@ export function EffectsDialog({ source, onClose }: { source: Source; onClose: ()
           </div>
           {effects.lightSweep && (
             <div className="grid grid-cols-2 gap-x-5 gap-y-3">
-              <SliderRow label="Sweep angle" value={effects.lightSweepAngle} unit="°" min={-90} max={90} onChange={(lightSweepAngle) => change({ lightSweepAngle })} />
-              <SliderRow label="Sweep width" value={effects.lightSweepWidth} unit="%" min={5} max={60} onChange={(lightSweepWidth) => change({ lightSweepWidth })} />
-              <SliderRow label="Sweep intensity" value={effects.lightSweepIntensity} unit="%" min={10} max={100} onChange={(lightSweepIntensity) => change({ lightSweepIntensity })} />
-              <SliderRow label="Sweep speed" value={effects.lightSweepSpeed} unit="×" min={0.2} max={3} step={0.1} onChange={(lightSweepSpeed) => change({ lightSweepSpeed })} />
+              <SliderRow label={t('sweepAngle')} value={effects.lightSweepAngle} unit="°" min={-90} max={90} onChange={(lightSweepAngle) => change({ lightSweepAngle })} />
+              <SliderRow label={t('sweepWidth')} value={effects.lightSweepWidth} unit="%" min={5} max={60} onChange={(lightSweepWidth) => change({ lightSweepWidth })} />
+              <SliderRow label={t('sweepIntensity')} value={effects.lightSweepIntensity} unit="%" min={10} max={100} onChange={(lightSweepIntensity) => change({ lightSweepIntensity })} />
+              <SliderRow label={t('sweepSpeed')} value={effects.lightSweepSpeed} unit="×" min={0.2} max={3} step={0.1} onChange={(lightSweepSpeed) => change({ lightSweepSpeed })} />
             </div>
           )}
         </section>

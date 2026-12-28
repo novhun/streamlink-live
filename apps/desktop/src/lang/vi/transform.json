@@ -1,0 +1,17 @@
+{
+  "title": "Biến đổi: {name}",
+  "lockedWarning": "Nguồn này đang bị khóa. Mở khóa để chỉnh sửa.",
+  "x": "X",
+  "y": "Y",
+  "width": "Chiều rộng",
+  "height": "Chiều cao",
+  "cropLeft": "Cắt trái (%)",
+  "cropTop": "Cắt trên (%)",
+  "cropRight": "Cắt phải (%)",
+  "cropBottom": "Cắt dưới (%)",
+  "opacity": "Độ mờ (%)",
+  "roundedCorners": "Bo góc",
+  "mirror": "Lật ngang",
+  "resetCropEffects": "Đặt lại cắt & hiệu ứng",
+  "center": "Căn giữa"
+}

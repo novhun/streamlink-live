@@ -1,0 +1,23 @@
+{
+  "livePreview": "ຕົວຢ່າງສົດ",
+  "live": "ກຳລັງໄລຟ໌",
+  "ready": "ພ້ອມແລ້ວ",
+  "preview": "ຕົວຢ່າງ",
+  "program": "ອອກອາກາດ",
+  "phoneCam": "ກ້ອງໂທລະສັບ (Wi-Fi)",
+  "effects": "ເອັບເຟັກ",
+  "transform": "ປັບຂະໜາດ",
+  "fitToScreen": "ພໍດີໜ້າຈໍ",
+  "landscape": "16:9 ລວງນອນ",
+  "portrait": "9:16 ລວງຕັ້ງ",
+  "orientationBusyHint": "ຢຸດການໄລຟ໌ ແລະ ບັນທຶກກ່ອນປ່ຽນທິດທາງ",
+  "orientationSwitchHint": "ປ່ຽນລະຫວ່າງ 16:9 ລວງນອນ ແລະ 9:16 ລວງຕັ້ງ",
+  "muteScene": "ປິດສຽງສາກ",
+  "unmuteScene": "ເປີດສຽງສາກ",
+  "multiview": "ຫຼາຍສາກ",
+  "multiviewWindow": "ໜ້າຕ່າງຫຼາຍສາກ",
+  "openMultiviewWindow": "ເປີດຫຼາຍສາກໃນໜ້າຕ່າງໃໝ່",
+  "takeLive": "ສົ່ງອອກອາກາດ",
+  "studioMode": "ໂໝດສະຕູດິໂອ",
+  "fullScreen": "ເຕັມໜ້າຈໍ"
+}

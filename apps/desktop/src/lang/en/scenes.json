@@ -1,0 +1,14 @@
+{
+  "title": "Scenes",
+  "addScene": "Add scene",
+  "deleteScene": "Delete scene",
+  "sceneName": "Scene name",
+  "rowHint": "Double-click to rename · Right-click for options",
+  "live": "Live",
+  "active": "Active",
+  "rename": "Rename",
+  "duplicate": "Duplicate",
+  "muteScene": "Mute scene",
+  "unmuteScene": "Unmute scene",
+  "actions": "Scene actions"
+}

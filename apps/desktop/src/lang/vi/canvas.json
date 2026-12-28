@@ -1,0 +1,23 @@
+{
+  "livePreview": "Xem trước trực tiếp",
+  "live": "TRỰC TIẾP",
+  "ready": "SẴN SÀNG",
+  "preview": "XEM TRƯỚC",
+  "program": "CHƯƠNG TRÌNH",
+  "phoneCam": "Camera điện thoại (Wi-Fi)",
+  "effects": "Hiệu ứng",
+  "transform": "Biến đổi",
+  "fitToScreen": "Vừa màn hình",
+  "landscape": "16:9 Ngang",
+  "portrait": "9:16 Dọc",
+  "orientationBusyHint": "Dừng phát và ghi hình để đổi hướng khung hình",
+  "orientationSwitchHint": "Chuyển đổi giữa 16:9 Ngang và 9:16 Dọc",
+  "muteScene": "Tắt tiếng cảnh",
+  "unmuteScene": "Bật tiếng cảnh",
+  "multiview": "Đa khung hình",
+  "multiviewWindow": "Cửa sổ đa khung",
+  "openMultiviewWindow": "Mở đa khung hình ở cửa sổ riêng",
+  "takeLive": "Đưa lên sóng",
+  "studioMode": "Chế độ Studio",
+  "fullScreen": "Toàn màn hình"
+}

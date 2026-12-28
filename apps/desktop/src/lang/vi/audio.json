@@ -1,0 +1,15 @@
+{
+  "title": "Bộ trộn âm thanh",
+  "desktop": "Âm thanh máy tính",
+  "mic": "Micro / Aux (USB)",
+  "phone": "Âm thanh Camera Wi-Fi",
+  "muted": "Đã tắt tiếng",
+  "mute": "Tắt tiếng",
+  "unmute": "Bật tiếng",
+  "resetVolume": "Đặt lại âm lượng (0 dB)",
+  "resetVolumeHint": "Nhấp đúp để đặt lại 0 dB",
+  "monitorAudio": "Nghe kiểm âm",
+  "audioSettings": "Cài đặt âm thanh…",
+  "channelActions": "Thao tác kênh âm thanh",
+  "rightClickHint": "{name} · Chuột phải để mở tùy chọn âm thanh"
+}

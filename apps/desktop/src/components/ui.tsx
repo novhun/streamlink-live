@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { type ButtonHTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { useT } from '../lang';
 
 export function cx(...names: (string | false | null | undefined)[]): string {
   return names.filter(Boolean).join(' ');
@@ -145,6 +146,7 @@ interface ModalRect {
 }
 
 export function Modal({ title, width = 'max-w-xl', onClose, footer, children }: ModalProps) {
+  const tCommon = useT('common');
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [rect, setRect] = useState<ModalRect | null>(null);
@@ -236,7 +238,7 @@ export function Modal({ title, width = 'max-w-xl', onClose, footer, children }: 
     >
       <div className={cx('relative flex flex-col', rect ? 'size-full' : 'max-h-[84vh]')}>
         <header
-          title="Drag to move · Double-click to reset size & position"
+          title={tCommon('modalDragHint')}
           className="flex h-12 shrink-0 cursor-move items-center justify-between border-b border-line pr-2.5 pl-4 select-none"
           onPointerDown={(event) => {
             if ((event.target as HTMLElement).closest('button')) return;
@@ -253,7 +255,7 @@ export function Modal({ title, width = 'max-w-xl', onClose, footer, children }: 
           <h2 id={titleId} className="truncate text-[15px] font-semibold">
             {title}
           </h2>
-          <IconButton label="Close" onClick={onClose}>
+          <IconButton label={tCommon('close')} onClick={onClose}>
             <X size={16} />
           </IconButton>
         </header>

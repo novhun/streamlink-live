@@ -30,6 +30,8 @@ function buildMenuState(): NativeMenuState {
     multiviewWindow: runtime.multiviewWindow,
     safeAreas: studio.safeAreas,
     portrait: isPortraitResolution(studio.settings.video.resolution),
+    theme: studio.settings.ui.theme,
+    language: studio.settings.ui.language,
     streaming: isOutputActive(runtime.outputs.stream),
     recording: isOutputActive(runtime.outputs.record),
     virtualcam: isOutputActive(runtime.outputs.virtualcam),
@@ -104,6 +106,12 @@ function handleCommand(command: MenuCommand): void {
       if (!busy && current !== command.portrait) studio.toggleOrientation();
       break;
     }
+    case 'set-theme':
+      studio.updateSettings('ui', { theme: command.theme });
+      break;
+    case 'set-language':
+      studio.updateSettings('ui', { language: command.language });
+      break;
     case 'toggle-studio-mode':
       studio.setStudioMode(!studio.studioMode);
       break;

@@ -1,0 +1,15 @@
+{
+  "done": "Done",
+  "cancel": "Cancel",
+  "close": "Close",
+  "reset": "Reset",
+  "save": "Save",
+  "loading": "Loading…",
+  "themeDark": "Dark",
+  "themeLight": "Light",
+  "themeSystem": "System",
+  "themeGlass": "Liquid Glass",
+  "theme": "Theme",
+  "language": "Language",
+  "modalDragHint": "Drag to move · Double-click to reset size & position"
+}

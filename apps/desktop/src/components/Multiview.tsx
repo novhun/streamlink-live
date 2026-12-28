@@ -2,6 +2,7 @@ import { ArrowRightLeft, ExternalLink, Maximize2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import logoMark from '../assets/logo-mark.png';
+import { useT } from '../lang';
 import { compositor } from '../lib/compositor';
 import { canvasSizeFor, gridColumns, isPortraitResolution, type Size } from '../lib/geometry';
 import { isOutputActive, useRuntimeStore } from '../store/useRuntimeStore';
@@ -59,6 +60,7 @@ function SceneTile({ scene, number, width, canvasSize }: { scene: Scene; number:
 
 /** All scenes, live. A click goes to the scene, or puts it in the preview in studio mode. */
 export function Multiview({ showPopout = true }: { showPopout?: boolean }) {
+  const t = useT('canvas');
   const scenes = useStudioStore((state) => state.scenes);
   const resolution = useStudioStore((state) => state.settings.video.resolution);
   const setMultiviewWindow = useRuntimeStore((state) => state.setMultiviewWindow);
@@ -100,8 +102,8 @@ export function Multiview({ showPopout = true }: { showPopout?: boolean }) {
       {showPopout && (
         <button
           type="button"
-          title="Open Multiview in separate window"
-          aria-label="Open Multiview in separate window"
+          title={t('openMultiviewWindow')}
+          aria-label={t('openMultiviewWindow')}
           className="absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-md border border-line bg-panel/90 text-muted shadow hover:bg-raised hover:text-ink"
           onClick={() => setMultiviewWindow(true)}
         >
@@ -202,11 +204,13 @@ function MultiviewMonitor({
 
 /** Separate native window hosting live Multiview (great for a second monitor). */
 export function MultiviewWindow() {
+  const t = useT('canvas');
   const open = useRuntimeStore((state) => state.multiviewWindow);
   const setOpen = useRuntimeStore((state) => state.setMultiviewWindow);
   const stream = useRuntimeStore((state) => state.outputs.stream);
   const studioMode = useStudioStore((state) => state.studioMode);
   const resolution = useStudioStore((state) => state.settings.video.resolution);
+  const theme = useStudioStore((state) => state.settings.ui.theme);
   const programScene = useStudioStore(activeScene);
   const previewScene = useStudioStore((state) =>
     state.studioMode ? state.scenes.find((scene) => scene.id === state.previewSceneId) : activeScene(state),
@@ -239,6 +243,7 @@ export function MultiviewWindow() {
     popup.document.title = 'Multiview — StreamLink Live';
     copyStyles(popup.document);
     popup.document.documentElement.className = document.documentElement.className;
+    popup.document.documentElement.dataset.theme = document.documentElement.dataset.theme ?? 'dark';
     popup.document.body.className = 'm-0 h-screen overflow-hidden bg-well text-ink select-none';
     const root = popup.document.createElement('div');
     root.className = 'flex h-full flex-col';
@@ -265,6 +270,12 @@ export function MultiviewWindow() {
     };
   }, [open, setOpen]);
 
+  useEffect(() => {
+    const popup = popupRef.current;
+    if (!popup || popup.closed) return;
+    popup.document.documentElement.dataset.theme = document.documentElement.dataset.theme ?? 'dark';
+  }, [theme, container]);
+
   if (!container) return null;
   const live = isOutputActive(stream);
   const canvasSize = canvasSizeFor(resolution);
@@ -275,17 +286,17 @@ export function MultiviewWindow() {
       <header className="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-line bg-panel px-3">
         <div className="flex items-center gap-2">
           <img src={logoMark} alt="" className="size-5 rounded" />
-          <span className="font-semibold">Multiview</span>
+          <span className="font-semibold">{t('multiview')}</span>
           <span className="rounded bg-well px-1.5 py-0.5 text-xs text-muted">{ratio}</span>
-          <span className="flex items-center gap-1.5 rounded bg-black/50 px-2 py-0.5 text-xs font-semibold">
+          <span className="flex items-center gap-1.5 rounded bg-black/50 px-2 py-0.5 text-xs font-semibold text-white">
             <span className={cx('size-2 rounded-full', live ? 'bg-bad' : 'bg-muted')} />
-            {live ? 'LIVE' : 'READY'}
+            {live ? t('live') : t('ready')}
           </span>
         </div>
         <div className="flex items-center gap-2">
           {studioMode && (
             <Button tone="primary" onClick={() => takePreview(transition.type)}>
-              <ArrowRightLeft size={13} /> Take Live
+              <ArrowRightLeft size={13} /> {t('takeLive')}
             </Button>
           )}
           <Button
@@ -293,7 +304,7 @@ export function MultiviewWindow() {
             className={studioMode ? 'border-accent! bg-accent/20!' : undefined}
             onClick={() => setStudioMode(!studioMode)}
           >
-            Studio Mode
+            {t('studioMode')}
           </Button>
           <Button
             onClick={() => {
@@ -303,14 +314,14 @@ export function MultiviewWindow() {
               else void doc.documentElement.requestFullscreen();
             }}
           >
-            <Maximize2 size={13} /> Full screen
+            <Maximize2 size={13} /> {t('fullScreen')}
           </Button>
         </div>
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
         <div className="flex min-h-0 flex-[1.05] gap-3">
-          <MultiviewMonitor kind="preview" label="PREVIEW" sceneName={previewScene?.name ?? ''} canvasSize={canvasSize} />
-          <MultiviewMonitor kind="program" label="PROGRAM" sceneName={programScene?.name ?? ''} canvasSize={canvasSize} />
+          <MultiviewMonitor kind="preview" label={t('preview')} sceneName={previewScene?.name ?? ''} canvasSize={canvasSize} />
+          <MultiviewMonitor kind="program" label={t('program')} sceneName={programScene?.name ?? ''} canvasSize={canvasSize} />
         </div>
         <div className="flex min-h-0 flex-1 border-t border-line pt-2">
           <Multiview showPopout={false} />

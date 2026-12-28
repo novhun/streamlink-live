@@ -16,6 +16,7 @@ import { useNativeMenu } from './hooks/useNativeMenu';
 import { useShortcuts } from './hooks/useShortcuts';
 import { useStudioSession } from './hooks/useStudioSession';
 import { useTelemetry } from './hooks/useTelemetry';
+import { useTheme } from './hooks/useTheme';
 import { useWebRTC } from './hooks/useWebRTC';
 
 export function App() {
@@ -24,6 +25,7 @@ export function App() {
   useWebRTC(ready, generation);
   useShortcuts();
   useNativeMenu();
+  useTheme();
   return (
     <div className="flex h-full flex-col">
       <MenuBar />

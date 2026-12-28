@@ -39,6 +39,8 @@ const DEFAULT_STATE: NativeMenuState = {
   multiviewWindow: false,
   safeAreas: false,
   portrait: false,
+  theme: 'dark',
+  language: 'en',
   streaming: false,
   recording: false,
   virtualcam: false,
@@ -91,6 +93,7 @@ export function buildNativeMenu(
     item('Video…', { type: 'settings', tab: 'video' }, { macIconName: 'NSQuickLookTemplate' }),
     item('Recording…', { type: 'settings', tab: 'recording' }, { macIconName: 'NSFolder' }),
     item('Audio…', { type: 'settings', tab: 'audio' }, { macIconName: 'NSActionTemplate' }),
+    item('Appearance & Language…', { type: 'settings', tab: 'appearance' }, { macIconName: 'NSColorPanel' }),
     item('Wi-Fi Camera…', { type: 'settings', tab: 'camera' }, { macIconName: 'NSBonjour' }),
     item('Hotkeys…', { type: 'settings', tab: 'hotkeys' }, { macIconName: 'NSPreferencesGeneral' }),
   ];
@@ -175,6 +178,27 @@ export function buildNativeMenu(
           submenu: [
             item('16:9 Landscape', { type: 'set-orientation', portrait: false }, { type: 'radio', checked: !s.portrait, enabled: !busy }),
             item('9:16 Portrait', { type: 'set-orientation', portrait: true }, { type: 'radio', checked: s.portrait, enabled: !busy }),
+          ],
+        },
+        {
+          label: 'Theme',
+          icon: macIcon('NSColorPanel'),
+          submenu: [
+            item('Dark', { type: 'set-theme', theme: 'dark' }, { type: 'radio', checked: s.theme === 'dark' }),
+            item('Light', { type: 'set-theme', theme: 'light' }, { type: 'radio', checked: s.theme === 'light' }),
+            item('System', { type: 'set-theme', theme: 'system' }, { type: 'radio', checked: s.theme === 'system' }),
+            item('Liquid Glass', { type: 'set-theme', theme: 'glass' }, { type: 'radio', checked: s.theme === 'glass' }),
+          ],
+        },
+        {
+          label: 'Language',
+          icon: macIcon('NSFontPanel'),
+          submenu: [
+            item('English', { type: 'set-language', language: 'en' }, { type: 'radio', checked: s.language === 'en' }),
+            item('ខ្មែរ', { type: 'set-language', language: 'km' }, { type: 'radio', checked: s.language === 'km' }),
+            item('中文', { type: 'set-language', language: 'zh' }, { type: 'radio', checked: s.language === 'zh' }),
+            item('ລາວ', { type: 'set-language', language: 'lo' }, { type: 'radio', checked: s.language === 'lo' }),
+            item('Tiếng Việt', { type: 'set-language', language: 'vi' }, { type: 'radio', checked: s.language === 'vi' }),
           ],
         },
         { type: 'separator' },

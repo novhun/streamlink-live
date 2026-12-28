@@ -1,32 +1,29 @@
-import { Eye, EyeOff, FolderOpen, RotateCcw, X } from 'lucide-react';
+import { Check, Eye, EyeOff, FolderOpen, Monitor, Moon, RotateCcw, Sparkles, Sun, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useMediaDevices } from '../hooks/useMediaDevices';
+import { LOCALES, useT } from '../lang';
 import { audioEngine } from '../lib/audioEngine';
 import { clamp } from '../lib/geometry';
 import { eventToCombo, HOTKEY_GROUPS } from '../lib/hotkeys';
 import { STREAM_SERVERS } from '../store/defaults';
 import { useRuntimeStore } from '../store/useRuntimeStore';
 import { type SettingsTab, useStudioStore } from '../store/useStudioStore';
-import type { AudioBitrate, ChannelId, HotkeyAction, StreamService } from '../types';
+import type { AudioBitrate, ChannelId, HotkeyAction, StreamService, ThemeMode } from '../types';
 import { shortcutText } from './Menu';
 import { EncoderField, FormatFields, useOutputsBusy, VideoBitrateField } from './SettingsFields';
 import { Button, cx, Field, IconButton, Modal, Switch } from './ui';
 
-const TABS: [SettingsTab, string][] = [
-  ['stream', 'Stream'],
-  ['video', 'Video'],
-  ['recording', 'Recording'],
-  ['audio', 'Audio'],
-  ['camera', 'Wi-Fi Camera'],
-  ['hotkeys', 'Hotkeys'],
+const TAB_KEYS: [SettingsTab, string][] = [
+  ['stream', 'tabStream'],
+  ['video', 'tabVideo'],
+  ['recording', 'tabRecording'],
+  ['audio', 'tabAudio'],
+  ['appearance', 'tabAppearance'],
+  ['camera', 'tabCamera'],
+  ['hotkeys', 'tabHotkeys'],
 ];
 
 const AUDIO_BITRATES: AudioBitrate[] = [96, 128, 160, 192, 256, 320];
-const CHANNEL_LABELS: Record<ChannelId, string> = {
-  desktop: 'Desktop Audio',
-  mic: 'Microphone',
-  phone: 'Wi-Fi Camera Audio',
-};
 
 const SERVICES: Record<StreamService, { name: string; hint: string }> = {
   youtube: { name: 'YouTube Live', hint: 'Copy the stream key from YouTube Studio, Go live.' },
@@ -36,6 +33,7 @@ const SERVICES: Record<StreamService, { name: string; hint: string }> = {
 };
 
 function StreamSettings() {
+  const t = useT('settings');
   const stream = useStudioStore((state) => state.settings.stream);
   const update = useStudioStore((state) => state.updateSettings);
   const protocols = useRuntimeStore((state) => state.info?.ffmpeg.protocols);
@@ -45,7 +43,7 @@ function StreamSettings() {
   const unsupported = ['rtmp', 'rtmps', 'srt'].includes(scheme) && protocols !== undefined && !protocols.includes(scheme);
   return (
     <>
-      <Field label="Service">
+      <Field label={t('service')}>
         {(id) => (
           <select
             id={id}
@@ -54,7 +52,6 @@ function StreamSettings() {
             value={stream.service}
             onChange={(event) => {
               const service = event.target.value as StreamService;
-              // Keys belong to one service, so a change must not send the old key elsewhere.
               update('stream', { service, server: STREAM_SERVERS[service], key: '' });
             }}
           >
@@ -66,10 +63,10 @@ function StreamSettings() {
           </select>
         )}
       </Field>
-      <Field label="Server URL" hint={unsupported ? `The installed FFmpeg can’t send ${scheme.toUpperCase()}. See the README for a build that can.` : undefined}>
+      <Field label={t('serverUrl')} hint={unsupported ? `The installed FFmpeg can’t send ${scheme.toUpperCase()}. See the README for a build that can.` : undefined}>
         {(id) => <input id={id} className="field font-mono text-xs" disabled={busy} placeholder="rtmp://" spellCheck={false} value={stream.server} onChange={(event) => update('stream', { server: event.target.value })} />}
       </Field>
-      <Field label="Stream key" hint={SERVICES[stream.service].hint}>
+      <Field label={t('streamKey')} hint={SERVICES[stream.service].hint}>
         {(id) => (
           <div className="flex gap-1.5">
             <input id={id} type={shown ? 'text' : 'password'} className="field font-mono text-xs" disabled={busy} autoComplete="off" spellCheck={false} value={stream.key} onChange={(event) => update('stream', { key: event.target.value })} />
@@ -96,6 +93,7 @@ function VideoSettings() {
 }
 
 function RecordingSettings() {
+  const t = useT('settings');
   const recording = useStudioStore((state) => state.settings.recording);
   const update = useStudioStore((state) => state.updateSettings);
   const defaultDir = useRuntimeStore((state) => state.info?.defaultRecordDir) ?? '';
@@ -103,7 +101,7 @@ function RecordingSettings() {
   const directory = recording.directory || defaultDir;
   return (
     <>
-      <Field label="Save recordings to">
+      <Field label={t('saveRecordingsTo')}>
         {(id) => (
           <div className="flex gap-1.5">
             <input id={id} readOnly className="field" value={directory} />
@@ -113,12 +111,12 @@ function RecordingSettings() {
                 void window.streamlink.chooseFolder(directory).then((folder) => folder && update('recording', { directory: folder }));
               }}
             >
-              <FolderOpen size={14} /> Choose
+              <FolderOpen size={14} /> {t('choose')}
             </Button>
           </div>
         )}
       </Field>
-      <Field label="Format" hint="An MKV stays playable if the computer loses power during a recording. An MP4 does not.">
+      <Field label={t('format')} hint="An MKV stays playable if the computer loses power during a recording. An MP4 does not.">
         {(id) => (
           <select id={id} className="field" disabled={busy} value={recording.container} onChange={(event) => update('recording', { container: event.target.value as 'mp4' | 'mkv' })}>
             <option value="mp4">MP4</option>
@@ -126,7 +124,7 @@ function RecordingSettings() {
           </select>
         )}
       </Field>
-      <Field label={`Recording bitrate: ${recording.bitrate} kbps`}>
+      <Field label={t('recordingBitrate', { kbps: recording.bitrate })}>
         {(id) => <input id={id} type="range" min={4000} max={40000} step={1000} disabled={busy} className="w-full accent-accent" value={recording.bitrate} onChange={(event) => update('recording', { bitrate: Number(event.target.value) })} />}
       </Field>
     </>
@@ -134,6 +132,8 @@ function RecordingSettings() {
 }
 
 function AudioSettings() {
+  const t = useT('settings');
+  const tAudio = useT('audio');
   const inputs = useMediaDevices('audioinput');
   const audio = useStudioStore((state) => state.audio);
   const audioSettings = useStudioStore((state) => state.settings.audio);
@@ -141,6 +141,7 @@ function AudioSettings() {
   const update = useStudioStore((state) => state.updateSettings);
   const channels = useRuntimeStore((state) => state.channels);
   const busy = useOutputsBusy();
+  const channelLabel = (id: ChannelId) => tAudio(id);
   return (
     <>
       {(['desktop', 'mic'] as const).map((id) => {
@@ -148,7 +149,7 @@ function AudioSettings() {
         const known = ['loopback', 'default', 'none', ...inputs.map((input) => input.deviceId)].includes(audio[id].device);
         return (
           <div key={id} className="grid gap-2">
-            <Field label={id === 'desktop' ? 'Desktop audio' : 'Microphone'}>
+            <Field label={id === 'desktop' ? t('desktopAudio') : t('microphone')}>
               {(field) => (
                 <select id={field} className="field" value={audio[id].device} onChange={(event) => setChannel(id, { device: event.target.value })}>
                   {id === 'desktop' ? <option value="loopback">Computer sound</option> : <option value="default">System default</option>}
@@ -177,7 +178,7 @@ function AudioSettings() {
         );
       })}
 
-      <Field label="Audio bitrate" hint="Used for streaming and recording. All sound is mixed at 48 kHz.">
+      <Field label={t('audioBitrate')} hint={t('audioBitrateHint')}>
         {(id) => (
           <select id={id} className="field" disabled={busy} value={audioSettings.bitrate} onChange={(event) => update('audio', { bitrate: Number(event.target.value) as AudioBitrate })}>
             {AUDIO_BITRATES.map((kbps) => (
@@ -190,22 +191,22 @@ function AudioSettings() {
       </Field>
 
       <div className="grid gap-2.5 border-t border-line pt-3">
-        <div className="text-xs font-medium text-muted">Microphone processing</div>
+        <div className="text-xs font-medium text-muted">{t('micProcessing')}</div>
         <div className="grid grid-cols-3 gap-2">
-          <Switch compact label="Noise suppression" checked={audioSettings.noiseSuppression} onChange={(noiseSuppression) => update('audio', { noiseSuppression })} />
-          <Switch compact label="Echo cancel" checked={audioSettings.echoCancellation} onChange={(echoCancellation) => update('audio', { echoCancellation })} />
-          <Switch compact label="Auto gain" checked={audioSettings.autoGainControl} onChange={(autoGainControl) => update('audio', { autoGainControl })} />
+          <Switch compact label={t('noiseSuppression')} checked={audioSettings.noiseSuppression} onChange={(noiseSuppression) => update('audio', { noiseSuppression })} />
+          <Switch compact label={t('echoCancel')} checked={audioSettings.echoCancellation} onChange={(echoCancellation) => update('audio', { echoCancellation })} />
+          <Switch compact label={t('autoGain')} checked={audioSettings.autoGainControl} onChange={(autoGainControl) => update('audio', { autoGainControl })} />
         </div>
       </div>
 
       <div className="grid gap-2.5 border-t border-line pt-3">
-        <div className="text-xs font-medium text-muted">Sync delay &amp; monitoring</div>
+        <div className="text-xs font-medium text-muted">{t('syncMonitoring')}</div>
         <div className="grid gap-2">
           {(['desktop', 'mic', 'phone'] as const).map((id) => (
             <div key={id} className="grid grid-cols-[1fr_auto_auto] items-center gap-3 rounded-md border border-line bg-well px-2.5 py-1.5">
-              <span className="truncate text-xs font-medium">{CHANNEL_LABELS[id]}</span>
+              <span className="truncate text-xs font-medium">{channelLabel(id)}</span>
               <label className="flex items-center gap-1.5 text-xs text-muted">
-                <span>Delay</span>
+                <span>{t('delay')}</span>
                 <input
                   type="number"
                   min={0}
@@ -220,7 +221,13 @@ function AudioSettings() {
                 />
                 <span>ms</span>
               </label>
-              <Switch compact label="Monitor" checked={audio[id].monitor} onChange={(monitor) => setChannel(id, { monitor })} />
+              <Switch
+                compact
+                label={t('monitor')}
+                checked={audio[id].monitor}
+                disabled={id === 'desktop' && audio[id].device === 'loopback'}
+                onChange={(monitor) => setChannel(id, { monitor })}
+              />
             </div>
           ))}
         </div>
@@ -229,7 +236,106 @@ function AudioSettings() {
   );
 }
 
+function AppearanceSettings() {
+  const t = useT('settings');
+  const tCommon = useT('common');
+  const { theme, language } = useStudioStore((state) => state.settings.ui);
+  const update = useStudioStore((state) => state.updateSettings);
+
+  const themes: { id: ThemeMode; label: string; desc: string; icon: React.JSX.Element; preview: string }[] = [
+    {
+      id: 'dark',
+      label: tCommon('themeDark'),
+      desc: t('themeDescDark'),
+      icon: <Moon size={15} />,
+      preview: 'bg-[#0f131a] border-[#35415a]',
+    },
+    {
+      id: 'light',
+      label: tCommon('themeLight'),
+      desc: t('themeDescLight'),
+      icon: <Sun size={15} />,
+      preview: 'bg-[#f8fafc] border-[#cbd5e1]',
+    },
+    {
+      id: 'system',
+      label: tCommon('themeSystem'),
+      desc: t('themeDescSystem'),
+      icon: <Monitor size={15} />,
+      preview: 'bg-gradient-to-r from-[#0f131a] 50% to-[#f8fafc] 50% border-[#64748b]',
+    },
+    {
+      id: 'glass',
+      label: tCommon('themeGlass'),
+      desc: t('themeDescGlass'),
+      icon: <Sparkles size={15} />,
+      preview: 'bg-gradient-to-br from-sky-500/45 via-teal-500/35 to-indigo-500/45 border-white/30',
+    },
+  ];
+
+  return (
+    <div className="grid gap-5">
+      <section className="grid gap-2">
+        <div className="text-xs font-medium text-muted">{t('themeMode')}</div>
+        <div className="grid grid-cols-2 gap-2.5">
+          {themes.map((item) => {
+            const active = theme === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={active}
+                className={cx(
+                  'flex items-start gap-3 rounded-lg border p-3 text-left transition-colors',
+                  active ? 'border-accent bg-accent/20' : 'border-line bg-well hover:border-edge hover:bg-raised',
+                )}
+                onClick={() => update('ui', { theme: item.id })}
+              >
+                <span className={cx('mt-0.5 size-7 shrink-0 rounded-md border', item.preview)} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 font-semibold">
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-muted">{item.desc}</p>
+                </div>
+                {active && <Check size={15} className="shrink-0 text-accent" />}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="grid gap-2 border-t border-line pt-4">
+        <div className="text-xs font-medium text-muted">{t('interfaceLanguage')}</div>
+        <div className="grid grid-cols-2 gap-2">
+          {LOCALES.map((loc) => {
+            const active = language === loc.code;
+            return (
+              <button
+                key={loc.code}
+                type="button"
+                aria-pressed={active}
+                className={cx(
+                  'flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors duration-150',
+                  active ? 'border-accent bg-accent/20' : 'border-line bg-well hover:border-edge hover:bg-raised',
+                )}
+                onClick={() => update('ui', { language: loc.code })}
+              >
+                <span className="truncate font-medium">{loc.nativeName}</span>
+                <span className="rounded bg-panel px-1.5 py-0.5 font-mono text-[11px] text-muted">{loc.short}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs text-muted">{t('languageHint')}</p>
+      </section>
+    </div>
+  );
+}
+
 function HotkeysSettings() {
+  const t = useT('settings');
   const hotkeys = useStudioStore((state) => state.settings.hotkeys);
   const setHotkey = useStudioStore((state) => state.setHotkey);
   const resetHotkeys = useStudioStore((state) => state.resetHotkeys);
@@ -263,9 +369,9 @@ function HotkeysSettings() {
   return (
     <div className="grid gap-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-muted">Click a shortcut and press any key combination. Press Esc to cancel.</p>
+        <p className="text-xs text-muted">{t('hotkeysHint')}</p>
         <Button onClick={resetHotkeys}>
-          <RotateCcw size={13} /> Reset defaults
+          <RotateCcw size={13} /> {t('resetDefaults')}
         </Button>
       </div>
       {HOTKEY_GROUPS.map((group) => (
@@ -295,7 +401,7 @@ function HotkeysSettings() {
                       title={duplicate ? 'This shortcut is assigned to more than one action' : 'Click to record shortcut'}
                       onClick={() => setRecording(active ? null : action)}
                     >
-                      {active ? 'Press keys…' : combo ? shortcutText(combo) : 'Not set'}
+                      {active ? t('pressKeys') : combo ? shortcutText(combo) : t('notSet')}
                     </button>
                     <IconButton label={`Clear ${label} shortcut`} disabled={!combo} className="size-7" onClick={() => setHotkey(action, '')}>
                       <X size={13} />
@@ -312,13 +418,14 @@ function HotkeysSettings() {
 }
 
 function CameraSettings() {
+  const t = useT('settings');
   const info = useRuntimeStore((state) => state.info);
   const preferredIp = useStudioStore((state) => state.settings.network.preferredIp);
   const update = useStudioStore((state) => state.updateSettings);
   const openDialog = useStudioStore((state) => state.openDialog);
   return (
     <>
-      <Field label="Network address for the phone" hint="If the phone can’t open the page, choose the address on the same Wi-Fi as the phone.">
+      <Field label={t('networkAddress')} hint="If the phone can’t open the page, choose the address on the same Wi-Fi as the phone.">
         {(id) => (
           <select id={id} className="field" value={preferredIp} onChange={(event) => update('network', { preferredIp: event.target.value })}>
             <option value="">Automatic{info ? ` (${info.lan.ip})` : ''}</option>
@@ -331,7 +438,7 @@ function CameraSettings() {
         )}
       </Field>
       <Button className="justify-self-start" onClick={() => openDialog({ kind: 'certificate' })}>
-        How to trust the certificate
+        {t('trustCertButton')}
       </Button>
     </>
   );
@@ -342,36 +449,39 @@ const CONTENT: Record<SettingsTab, () => React.JSX.Element> = {
   video: VideoSettings,
   recording: RecordingSettings,
   audio: AudioSettings,
+  appearance: AppearanceSettings,
   camera: CameraSettings,
   hotkeys: HotkeysSettings,
 };
 
 export function SettingsDialog({ initialTab = 'stream', onClose }: { initialTab?: SettingsTab; onClose: () => void }) {
+  const t = useT('settings');
+  const tCommon = useT('common');
   const [tab, setTab] = useState(initialTab);
   const busy = useOutputsBusy();
   const Content = CONTENT[tab];
   return (
     <Modal
-      title="Settings"
+      title={t('title')}
       width="max-w-2xl"
       onClose={onClose}
       footer={
         <Button tone="primary" onClick={onClose}>
-          Done
+          {tCommon('done')}
         </Button>
       }
     >
       <div className="flex min-h-80 gap-5">
-        <nav aria-label="Settings sections" className="grid w-36 shrink-0 content-start gap-1">
-          {TABS.map(([id, name]) => (
+        <nav aria-label={t('title')} className="grid w-36 shrink-0 content-start gap-1">
+          {TAB_KEYS.map(([id, key]) => (
             <button key={id} type="button" aria-current={tab === id} className={cx('h-8 rounded-md px-3 text-left', tab === id ? 'bg-accent/20 text-white' : 'text-muted hover:bg-raised hover:text-ink')} onClick={() => setTab(id)}>
-              {name}
+              {t(key)}
             </button>
           ))}
         </nav>
         <div className="grid max-h-[60vh] min-w-0 flex-1 content-start gap-4 overflow-y-auto pr-1">
-          {busy && tab !== 'audio' && tab !== 'hotkeys' && tab !== 'camera' && (
-            <p className="text-amber-300">Stop the stream and recording to change output settings.</p>
+          {busy && tab !== 'audio' && tab !== 'hotkeys' && tab !== 'camera' && tab !== 'appearance' && (
+            <p className="text-amber-300">{t('stopOutputsHint')}</p>
           )}
           <Content />
         </div>

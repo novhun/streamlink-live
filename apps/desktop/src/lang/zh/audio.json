@@ -1,0 +1,15 @@
+{
+  "title": "混音器",
+  "desktop": "桌面音频",
+  "mic": "麦克风 / Aux",
+  "phone": "Wi-Fi 摄像头音频",
+  "muted": "已静音",
+  "mute": "静音",
+  "unmute": "取消静音",
+  "resetVolume": "重置音量 (0 dB)",
+  "resetVolumeHint": "双击重置为 0 dB",
+  "monitorAudio": "监听音频",
+  "audioSettings": "音频设置…",
+  "channelActions": "音频通道操作",
+  "rightClickHint": "{name} · 右键查看更多音频选项"
+}

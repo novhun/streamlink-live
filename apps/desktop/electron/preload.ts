@@ -24,6 +24,7 @@ const bridge: DesktopBridge = {
   onBrowserFrame: (callback) => listen<[BrowserFrame]>('browser-frame', callback),
   onBrowserError: (callback) => listen<[string, string]>('browser-error', callback),
   setLive: (live) => ipcRenderer.send('set-live', live),
+  setTheme: (theme) => ipcRenderer.send('set-theme', theme),
   syncMenu: (state) => ipcRenderer.send('sync-menu', state),
   onMenuCommand: (callback) => listen<[MenuCommand]>('menu-command', callback),
   onPrepareQuit: (callback) =>

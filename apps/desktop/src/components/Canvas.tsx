@@ -1,6 +1,7 @@
 import { Copy, ExternalLink, EyeOff, LayoutGrid, Lock, Maximize, Move, Pencil, RectangleHorizontal, RectangleVertical, Settings, Sparkles, Trash2, Volume2, VolumeX, Wifi } from 'lucide-react';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { useElapsed } from '../hooks/useElapsed';
+import { useT } from '../lang';
 import { compositor } from '../lib/compositor';
 import { clock } from '../lib/format';
 import { canvasSizeFor, contains, cropBox, type Handle, handleAt, HANDLES, handlePosition, isPortraitResolution, moveBox, type Point, resizeBox, type Size } from '../lib/geometry';
@@ -213,6 +214,8 @@ function Stage({ view, editable }: { view: 'program' | 'preview'; editable: bool
   };
 
   const studio = useStudioStore();
+  const tCanvas = useT('canvas');
+  const tSrc = useT('sources');
   const menuTarget = menu ? editScene(studio)?.sources.find((source) => source.id === menu.sourceId) : null;
 
   return (
@@ -242,26 +245,26 @@ function Stage({ view, editable }: { view: 'program' | 'preview'; editable: bool
             if (editable && selectedSourceId) openDialog({ kind: 'source', sourceId: selectedSourceId });
           }}
         />
-        {view === 'program' ? <ProgramBadges /> : <span className="absolute top-2.5 left-2.5 rounded bg-black/70 px-2 py-1 text-xs font-semibold">PREVIEW</span>}
+        {view === 'program' ? <ProgramBadges /> : <span className="absolute top-2.5 left-2.5 rounded bg-black/70 px-2 py-1 text-xs font-semibold text-white">{tCanvas('preview')}</span>}
       </div>
       <ContextMenu
         position={menuTarget && menu ? { x: menu.x, y: menu.y } : null}
-        label="Source actions"
+        label={tSrc('actions')}
         onClose={() => setMenu(null)}
         entries={
           menuTarget
             ? [
-                { label: 'Rename', icon: <Pencil size={14} />, run: () => studio.startRenamingSource(menuTarget.id) },
-                { label: 'Settings…', icon: <Settings size={14} />, run: () => studio.openDialog({ kind: 'source', sourceId: menuTarget.id }) },
-                { label: 'Effects…', icon: <Sparkles size={14} />, run: () => studio.openDialog({ kind: 'effects', sourceId: menuTarget.id }) },
-                { label: 'Transform…', icon: <Move size={14} />, run: () => studio.openDialog({ kind: 'transform', sourceId: menuTarget.id }) },
+                { label: tSrc('rename'), icon: <Pencil size={14} />, run: () => studio.startRenamingSource(menuTarget.id) },
+                { label: tSrc('settings'), icon: <Settings size={14} />, run: () => studio.openDialog({ kind: 'source', sourceId: menuTarget.id }) },
+                { label: tSrc('effects'), icon: <Sparkles size={14} />, run: () => studio.openDialog({ kind: 'effects', sourceId: menuTarget.id }) },
+                { label: tSrc('transform'), icon: <Move size={14} />, run: () => studio.openDialog({ kind: 'transform', sourceId: menuTarget.id }) },
                 'separator',
-                { label: 'Fit to screen', icon: <Maximize size={14} />, disabled: menuTarget.locked, run: () => studio.fitToScreen(menuTarget.id) },
-                { label: 'Duplicate', icon: <Copy size={14} />, run: () => studio.duplicateSource(menuTarget.id) },
-                { label: 'Hide', icon: <EyeOff size={14} />, run: () => studio.toggleVisible(menuTarget.id) },
-                { label: menuTarget.locked ? 'Unlock' : 'Lock', icon: <Lock size={14} />, run: () => studio.toggleLocked(menuTarget.id) },
+                { label: tSrc('fitToScreen'), icon: <Maximize size={14} />, disabled: menuTarget.locked, run: () => studio.fitToScreen(menuTarget.id) },
+                { label: tSrc('duplicate'), icon: <Copy size={14} />, run: () => studio.duplicateSource(menuTarget.id) },
+                { label: tSrc('hide'), icon: <EyeOff size={14} />, run: () => studio.toggleVisible(menuTarget.id) },
+                { label: menuTarget.locked ? tSrc('unlock') : tSrc('lock'), icon: <Lock size={14} />, run: () => studio.toggleLocked(menuTarget.id) },
                 'separator',
-                { label: 'Remove', icon: <Trash2 size={14} />, danger: true, run: () => studio.removeSource(menuTarget.id) },
+                { label: tSrc('remove'), icon: <Trash2 size={14} />, danger: true, run: () => studio.removeSource(menuTarget.id) },
               ]
             : []
         }
@@ -271,6 +274,7 @@ function Stage({ view, editable }: { view: 'program' | 'preview'; editable: bool
 }
 
 function ProgramBadges() {
+  const t = useT('canvas');
   const { stream, record } = useRuntimeStore((state) => state.outputs);
   const connected = useRuntimeStore((state) => phoneList(state.phones).filter(([, phone]) => phone.status === 'connected').length);
   const { resolution, fps } = useStudioStore((state) => state.settings.video);
@@ -282,14 +286,14 @@ function ProgramBadges() {
   const elapsed = useElapsed(record.startedAt);
   return (
     <>
-      <span className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded bg-black/70 px-2 py-1 text-xs font-semibold tabular-nums">
+      <span className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded bg-black/70 px-2 py-1 text-xs font-semibold text-white tabular-nums">
         <span className={cx('size-2 rounded-full', live ? 'bg-bad' : 'bg-muted')} />
-        {live ? 'LIVE' : 'READY'} - {quality}p{fps} ({ratio})
-        <span className={recording ? 'text-red-300' : 'text-muted'}>• REC: {clock(elapsed)}</span>
+        {live ? t('live') : t('ready')} - {quality}p{fps} ({ratio})
+        <span className={recording ? 'text-red-300' : 'text-slate-300'}>• REC: {clock(elapsed)}</span>
       </span>
       {connected > 0 && (
         <span className="pointer-events-none absolute top-2.5 right-2.5 flex items-center gap-1.5 rounded bg-emerald-700 px-2 py-1 text-xs font-semibold text-white">
-          <Wifi size={13} /> Phone Cam (Wi-Fi){connected > 1 && ` × ${connected}`}
+          <Wifi size={13} /> {t('phoneCam')}{connected > 1 && ` × ${connected}`}
         </span>
       )}
     </>
@@ -297,6 +301,7 @@ function ProgramBadges() {
 }
 
 export function Canvas() {
+  const t = useT('canvas');
   const studioMode = useStudioStore((state) => state.studioMode);
   const selected = useStudioStore(selectedSource);
   const muted = useStudioStore((state) => Boolean(activeScene(state)?.muted));
@@ -308,7 +313,7 @@ export function Canvas() {
   const busy = useOutputsBusy();
   const { fitToScreen, openDialog, toggleMultiview, toggleOrientation, toggleSceneMute } = useStudioStore.getState();
   return (
-    <section aria-label="Live preview" className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 rounded-lg border border-line bg-panel p-2">
+    <section aria-label={t('livePreview')} className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 rounded-lg border border-line bg-panel p-2">
       <div className="flex min-h-0 flex-1 gap-2">
         {studioMode && <Stage key="preview" view="preview" editable />}
         <Stage key="program" view="program" editable={!studioMode} />
@@ -316,36 +321,36 @@ export function Canvas() {
       {multiview && <Multiview />}
       <div className="flex flex-wrap justify-center gap-2">
         <Button disabled={!selected} onClick={() => selected && openDialog({ kind: 'effects', sourceId: selected.id })}>
-          <Sparkles size={14} /> Effects
+          <Sparkles size={14} /> {t('effects')}
         </Button>
         <Button disabled={!selected} onClick={() => selected && openDialog({ kind: 'transform', sourceId: selected.id })}>
-          <Move size={14} /> Transform
+          <Move size={14} /> {t('transform')}
         </Button>
         <Button disabled={!selected || selected.locked} onClick={() => selected && fitToScreen(selected.id)}>
-          <Maximize size={14} /> Fit to Screen
+          <Maximize size={14} /> {t('fitToScreen')}
         </Button>
         <Button
           aria-pressed={portrait}
           disabled={busy}
-          title={busy ? 'Stop streaming and recording to switch orientation' : 'Switch between 16:9 Landscape and 9:16 Portrait'}
+          title={busy ? t('orientationBusyHint') : t('orientationSwitchHint')}
           className={portrait ? 'border-accent! bg-accent/20!' : undefined}
           onClick={toggleOrientation}
         >
-          {portrait ? <RectangleVertical size={14} /> : <RectangleHorizontal size={14} />} {portrait ? '9:16 Portrait' : '16:9 Landscape'}
+          {portrait ? <RectangleVertical size={14} /> : <RectangleHorizontal size={14} />} {portrait ? t('portrait') : t('landscape')}
         </Button>
         <Button aria-pressed={muted} tone={muted ? 'danger' : 'default'} onClick={() => toggleSceneMute(useStudioStore.getState().activeSceneId)}>
-          {muted ? <VolumeX size={14} /> : <Volume2 size={14} />} {muted ? 'Unmute Scene' : 'Mute Scene'}
+          {muted ? <VolumeX size={14} /> : <Volume2 size={14} />} {muted ? t('unmuteScene') : t('muteScene')}
         </Button>
         <Button aria-pressed={multiview} className={multiview ? 'border-accent! bg-accent/20!' : undefined} onClick={toggleMultiview}>
-          <LayoutGrid size={14} /> Multiview
+          <LayoutGrid size={14} /> {t('multiview')}
         </Button>
         <Button
           aria-pressed={multiviewWindow}
           className={multiviewWindow ? 'border-accent! bg-accent/20!' : undefined}
-          title="Open Multiview in a separate window"
+          title={t('openMultiviewWindow')}
           onClick={() => setMultiviewWindow(!multiviewWindow)}
         >
-          <ExternalLink size={14} /> Multiview Window
+          <ExternalLink size={14} /> {t('multiviewWindow')}
         </Button>
       </div>
     </section>

@@ -1,6 +1,7 @@
 import { Headphones, RotateCcw, Settings, TriangleAlert, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { type MeterReading, useAudioMeter } from '../hooks/useAudioMeter';
+import { useT } from '../lang';
 import { decibels } from '../lib/format';
 import { useRuntimeStore } from '../store/useRuntimeStore';
 import { useStudioStore } from '../store/useStudioStore';
@@ -8,11 +9,7 @@ import type { ChannelId } from '../types';
 import { ContextMenu } from './Menu';
 import { cx, IconButton, Panel } from './ui';
 
-const CHANNELS: { id: ChannelId; name: string }[] = [
-  { id: 'desktop', name: 'Desktop Audio' },
-  { id: 'mic', name: 'Mic/Aux (USB)' },
-  { id: 'phone', name: 'Wi-Fi Camera Audio' },
-];
+const CHANNEL_IDS: ChannelId[] = ['desktop', 'mic', 'phone'];
 const SCALE = [0, -12, -24, -36, -48, -60];
 const FADER_MIN = -60;
 const FADER_MAX = 6;
@@ -58,6 +55,7 @@ function Meter({ channel }: { channel: ChannelId }) {
 }
 
 function ChannelStrip({ id, name, onContextMenu }: { id: ChannelId; name: string; onContextMenu: (x: number, y: number) => void }) {
+  const t = useT('audio');
   const channel = useStudioStore((state) => state.audio[id]);
   const setChannel = useStudioStore((state) => state.setChannel);
   const openDialog = useStudioStore((state) => state.openDialog);
@@ -73,10 +71,10 @@ function ChannelStrip({ id, name, onContextMenu }: { id: ChannelId; name: string
       }}
     >
       <div className="flex items-center justify-between gap-1">
-        <span className="truncate font-medium" title={`${name} · Right-click for audio options`}>
+        <span className="truncate font-medium" title={t('rightClickHint', { name })}>
           {name}
         </span>
-        <span className="text-xs whitespace-nowrap text-muted tabular-nums">{channel.muted ? 'Muted' : decibels(channel.volumeDb)}</span>
+        <span className="text-xs whitespace-nowrap text-muted tabular-nums">{channel.muted ? t('muted') : decibels(channel.volumeDb)}</span>
       </div>
       <div className="flex min-h-0 flex-1 items-stretch justify-center gap-2.5">
         <div className="flex gap-1.5">
@@ -89,9 +87,9 @@ function ChannelStrip({ id, name, onContextMenu }: { id: ChannelId; name: string
         </div>
         <input
           type="range"
-          aria-label={`${name} volume`}
+          aria-label={name}
           aria-valuetext={decibels(channel.volumeDb)}
-          title="Double-click to reset to 0 dB"
+          title={t('resetVolumeHint')}
           min={FADER_MIN}
           max={FADER_MAX}
           step={0.5}
@@ -107,15 +105,16 @@ function ChannelStrip({ id, name, onContextMenu }: { id: ChannelId; name: string
             </IconButton>
           )}
           <IconButton
-            label={channel.monitor ? `Stop monitoring ${name}` : `Monitor ${name}`}
+            label={id === 'desktop' && channel.device === 'loopback' ? 'Monitoring disabled for computer sound (prevents echo)' : t('monitorAudio')}
             aria-pressed={channel.monitor}
+            disabled={id === 'desktop' && channel.device === 'loopback'}
             className={cx('border border-line', channel.monitor && 'border-accent/60 bg-accent/20 text-sky-200')}
             onClick={() => setChannel(id, { monitor: !channel.monitor })}
           >
             <Headphones size={14} />
           </IconButton>
           <IconButton
-            label={channel.muted ? `Unmute ${name}` : `Mute ${name}`}
+            label={channel.muted ? t('unmute') : t('mute')}
             aria-pressed={channel.muted}
             className={cx('border border-line', channel.muted && 'border-bad/60 bg-bad/20 text-red-200')}
             onClick={() => setChannel(id, { muted: !channel.muted })}
@@ -129,6 +128,7 @@ function ChannelStrip({ id, name, onContextMenu }: { id: ChannelId; name: string
 }
 
 export function AudioMixer() {
+  const t = useT('audio');
   const audio = useStudioStore((state) => state.audio);
   const setChannel = useStudioStore((state) => state.setChannel);
   const openDialog = useStudioStore((state) => state.openDialog);
@@ -136,45 +136,46 @@ export function AudioMixer() {
   const channel = menu ? audio[menu.id] : null;
   return (
     <Panel
-      title="Audio Mixer"
+      title={t('title')}
       className="min-w-0 flex-1"
       actions={
-        <IconButton label="Audio settings" onClick={() => openDialog({ kind: 'settings', tab: 'audio' })}>
+        <IconButton label={t('audioSettings')} onClick={() => openDialog({ kind: 'settings', tab: 'audio' })}>
           <Settings size={15} />
         </IconButton>
       }
     >
       <div className="flex min-h-0 flex-1">
-        {CHANNELS.map((ch) => (
-          <ChannelStrip key={ch.id} {...ch} onContextMenu={(x, y) => setMenu({ id: ch.id, x, y })} />
+        {CHANNEL_IDS.map((id) => (
+          <ChannelStrip key={id} id={id} name={t(id)} onContextMenu={(x, y) => setMenu({ id, x, y })} />
         ))}
       </div>
       <ContextMenu
         position={menu ? { x: menu.x, y: menu.y } : null}
-        label="Audio channel actions"
+        label={t('channelActions')}
         onClose={() => setMenu(null)}
         entries={
           menu && channel
             ? [
                 {
-                  label: channel.muted ? 'Unmute' : 'Mute',
+                  label: channel.muted ? t('unmute') : t('mute'),
                   icon: channel.muted ? <Volume2 size={14} /> : <VolumeX size={14} />,
                   run: () => setChannel(menu.id, { muted: !channel.muted }),
                 },
                 {
-                  label: 'Reset volume (0 dB)',
+                  label: t('resetVolume'),
                   icon: <RotateCcw size={14} />,
                   run: () => setChannel(menu.id, { volumeDb: 0 }),
                 },
                 {
-                  label: 'Monitor audio',
+                  label: t('monitorAudio'),
                   checked: channel.monitor,
+                  disabled: menu.id === 'desktop' && channel.device === 'loopback',
                   icon: <Headphones size={14} />,
                   run: () => setChannel(menu.id, { monitor: !channel.monitor }),
                 },
                 'separator',
                 {
-                  label: 'Audio settings…',
+                  label: t('audioSettings'),
                   icon: <Settings size={14} />,
                   run: () => openDialog({ kind: 'settings', tab: 'audio' }),
                 },

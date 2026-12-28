@@ -1,0 +1,17 @@
+{
+  "title": "Transform: {name}",
+  "lockedWarning": "This source is locked. Unlock it to make changes.",
+  "x": "X",
+  "y": "Y",
+  "width": "Width",
+  "height": "Height",
+  "cropLeft": "Crop left (%)",
+  "cropTop": "Crop top (%)",
+  "cropRight": "Crop right (%)",
+  "cropBottom": "Crop bottom (%)",
+  "opacity": "Opacity (%)",
+  "roundedCorners": "Rounded corners",
+  "mirror": "Mirror",
+  "resetCropEffects": "Reset crop and effects",
+  "center": "Center"
+}

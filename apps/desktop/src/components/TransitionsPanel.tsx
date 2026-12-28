@@ -1,10 +1,12 @@
 import { Blend, Scissors } from 'lucide-react';
+import { useT } from '../lang';
 import { clamp } from '../lib/geometry';
 import { useStudioStore } from '../store/useStudioStore';
 import type { TransitionType } from '../types';
 import { cx, Field, Panel } from './ui';
 
 export function TransitionsPanel() {
+  const t = useT('controls');
   const { transition, studioMode, setTransition, takePreview } = useStudioStore();
   const choose = (type: TransitionType) => {
     setTransition({ type });
@@ -13,15 +15,15 @@ export function TransitionsPanel() {
   const button = (type: TransitionType) =>
     cx('flex h-9 items-center justify-center gap-2 rounded-md border font-medium', transition.type === type ? 'border-accent bg-accent/20 text-white' : 'border-line bg-raised hover:border-edge');
   return (
-    <Panel title={studioMode ? 'Send preview live' : 'Transitions'} className="w-56 shrink-0">
+    <Panel title={studioMode ? t('sendPreviewLive') : t('transitionsTitle')} className="w-56 shrink-0">
       <div className="grid content-start gap-2 p-3">
         <button type="button" aria-pressed={transition.type === 'cut'} className={button('cut')} onClick={() => choose('cut')}>
-          <Scissors size={14} /> Quick Cut
+          <Scissors size={14} /> {t('quickCut')}
         </button>
         <button type="button" aria-pressed={transition.type === 'fade'} className={button('fade')} onClick={() => choose('fade')}>
-          <Blend size={14} /> Fade ({transition.duration}ms)
+          <Blend size={14} /> {t('fade', { ms: transition.duration })}
         </button>
-        <Field label="Fade duration (ms)">
+        <Field label={t('fadeDuration')}>
           {(id) => (
             <input
               id={id}

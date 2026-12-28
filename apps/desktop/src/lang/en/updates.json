@@ -1,0 +1,22 @@
+{
+  "title": "Software Updates & Releases",
+  "checkAgain": "Check again",
+  "checking": "Checking…",
+  "allGithubReleases": "All GitHub Releases",
+  "updateAvailable": "Update available: v{version}",
+  "checkingGithub": "Checking GitHub Releases…",
+  "updateSubtext": "You are currently running v{current}. Download the latest installer below.",
+  "upToDate": "You are up to date (latest release: v{latest}).",
+  "currentVersion": "Current version: v{current}",
+  "downloadAndUpdate": "Download & Update ({tag})",
+  "releaseHistory": "Release History ({count})",
+  "syncedHint": "Synced from GitHub & local changelog",
+  "installed": "Installed",
+  "latest": "Latest",
+  "download": "Download ({ext})",
+  "openRelease": "Open Release",
+  "helpTitle": "Shortcuts and version",
+  "checkForUpdates": "Check for updates…",
+  "customizeHotkeys": "Customize hotkeys…",
+  "certTitle": "Trust the certificate on your phone"
+}

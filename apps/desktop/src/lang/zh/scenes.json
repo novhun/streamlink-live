@@ -1,0 +1,14 @@
+{
+  "title": "场景",
+  "addScene": "添加场景",
+  "deleteScene": "删除场景",
+  "sceneName": "场景名称",
+  "rowHint": "双击重命名 · 右键查看更多选项",
+  "live": "直播",
+  "active": "当前",
+  "rename": "重命名",
+  "duplicate": "复制",
+  "muteScene": "静音场景",
+  "unmuteScene": "取消静音场景",
+  "actions": "场景操作"
+}

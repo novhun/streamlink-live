@@ -1,0 +1,15 @@
+{
+  "done": "ສຳເລັດ",
+  "cancel": "ຍົກເລີກ",
+  "close": "ປິດ",
+  "reset": "ຕັ້ງຄ່າຄືນ",
+  "save": "ບັນທຶກ",
+  "loading": "ກຳລັງໂຫຼດ…",
+  "themeDark": "ມືດ",
+  "themeLight": "ແຈ້ງ",
+  "themeSystem": "ຕາມລະບົບ",
+  "themeGlass": "ແກ້ວແຫຼວ",
+  "theme": "ຮູບແບបສີ",
+  "language": "ພາສາ",
+  "modalDragHint": "ລາກເພື່ອຍ້າຍ · ຄລິກສອງຄັ້ງເພື່ອຕັ້ງຂະໜາດຄືນ"
+}

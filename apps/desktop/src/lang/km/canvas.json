@@ -1,0 +1,23 @@
+{
+  "livePreview": "ការមើលជាមុនផ្ទាល់",
+  "live": "កំពុងផ្សាយ",
+  "ready": "រួចរាល់",
+  "preview": "មើលជាមុន",
+  "program": "កម្មវិធីផ្សាយ",
+  "phoneCam": "កាមេរ៉ាទូរសព្ទ (Wi-Fi)",
+  "effects": "បែបផែន",
+  "transform": "ប្លែងទំហំ",
+  "fitToScreen": "បំពេញអេក្រង់",
+  "landscape": "16:9 ផ្ដេក",
+  "portrait": "9:16 បញ្ឈរ",
+  "orientationBusyHint": "បញ្ឈប់ការផ្សាយ និងការថតសិន ដើម្បីប្ដូរទិស",
+  "orientationSwitchHint": "ប្ដូររវាង 16:9 ផ្ដេក និង 9:16 បញ្ឈរ",
+  "muteScene": "បិទសំឡេងឈុត",
+  "unmuteScene": "បើកសំឡេងឈុត",
+  "multiview": "មើលច្រើនឈុត",
+  "multiviewWindow": "បង្អួចច្រើនឈុត",
+  "openMultiviewWindow": "បើកមើលច្រើនឈុតក្នុងបង្អួចផ្សេង",
+  "takeLive": "បញ្ជូនផ្សាយផ្ទាល់",
+  "studioMode": "មុខងារស្ទូឌីយោ",
+  "fullScreen": "ពេញអេក្រង់"
+}

@@ -1,0 +1,23 @@
+{
+  "livePreview": "实时预览",
+  "live": "直播中",
+  "ready": "就绪",
+  "preview": "预览",
+  "program": "节目输出",
+  "phoneCam": "手机摄像头 (Wi-Fi)",
+  "effects": "特效",
+  "transform": "变换",
+  "fitToScreen": "适应屏幕",
+  "landscape": "16:9 横屏",
+  "portrait": "9:16 竖屏",
+  "orientationBusyHint": "请先停止推流和录制再切换方向",
+  "orientationSwitchHint": "在 16:9 横屏和 9:16 竖屏之间切换",
+  "muteScene": "静音场景",
+  "unmuteScene": "取消静音",
+  "multiview": "多画面",
+  "multiviewWindow": "多画面窗口",
+  "openMultiviewWindow": "在独立窗口中打开多画面",
+  "takeLive": "切入直播",
+  "studioMode": "工作室模式",
+  "fullScreen": "全屏"
+}

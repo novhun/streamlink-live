@@ -1,0 +1,15 @@
+{
+  "done": "完成",
+  "cancel": "取消",
+  "close": "关闭",
+  "reset": "重置",
+  "save": "保存",
+  "loading": "加载中…",
+  "themeDark": "深色",
+  "themeLight": "浅色",
+  "themeSystem": "跟随系统",
+  "themeGlass": "液态玻璃",
+  "theme": "外观主题",
+  "language": "界面语言",
+  "modalDragHint": "拖动可移动 · 双击重置大小和位置"
+}
