@@ -1,11 +1,11 @@
-import { ExternalLink, Maximize2 } from 'lucide-react';
+import { ArrowRightLeft, ExternalLink, Maximize2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import logoMark from '../assets/logo-mark.png';
 import { compositor } from '../lib/compositor';
 import { canvasSizeFor, gridColumns, isPortraitResolution, type Size } from '../lib/geometry';
 import { isOutputActive, useRuntimeStore } from '../store/useRuntimeStore';
-import { useStudioStore } from '../store/useStudioStore';
+import { activeScene, useStudioStore } from '../store/useStudioStore';
 import type { Scene } from '../types';
 import { Button, cx } from './ui';
 
@@ -119,6 +119,87 @@ function copyStyles(targetDoc: Document): void {
   }
 }
 
+function MultiviewMonitor({
+  kind,
+  label,
+  sceneName,
+  canvasSize,
+}: {
+  kind: 'preview' | 'program';
+  label: string;
+  sceneName: string;
+  canvasSize: Size;
+}) {
+  const frame = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+
+  useEffect(() => {
+    const element = frame.current;
+    if (!element) return;
+    const win = element.ownerDocument.defaultView ?? window;
+    const fit = (width: number, height: number) => {
+      const fitted = Math.floor(Math.min(width, (height * canvasSize.width) / canvasSize.height));
+      setSize({ width: fitted, height: Math.round((fitted * canvasSize.height) / canvasSize.width) });
+    };
+    const update = () => {
+      const rect = element.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) fit(rect.width, rect.height);
+    };
+    update();
+    const Observer = win.ResizeObserver ?? ResizeObserver;
+    const observer = new Observer(([entry]) => {
+      if (entry) fit(entry.contentRect.width, entry.contentRect.height);
+    });
+    observer.observe(element);
+    win.addEventListener('resize', update);
+    return () => {
+      observer.disconnect();
+      win.removeEventListener('resize', update);
+    };
+  }, [canvasSize.width, canvasSize.height]);
+
+  useEffect(() => {
+    const element = canvas.current;
+    const context = element?.getContext('2d', { alpha: false });
+    if (!element || !context || !size.width) return;
+    const dpr = element.ownerDocument.defaultView?.devicePixelRatio ?? devicePixelRatio;
+    element.width = Math.max(1, Math.round(size.width * dpr));
+    element.height = Math.max(1, Math.round(size.height * dpr));
+    context.imageSmoothingQuality = 'medium';
+    return compositor.watch(() => {
+      const { studioMode } = useStudioStore.getState();
+      const source = kind === 'preview' && studioMode ? compositor.preview.canvas : compositor.program.canvas;
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.drawImage(source, 0, 0, element.width, element.height);
+    });
+  }, [size, kind]);
+
+  const isProgram = kind === 'program';
+  return (
+    <div ref={frame} className="grid min-h-0 min-w-0 flex-1 place-items-center">
+      <div
+        style={size}
+        className={cx(
+          'relative overflow-hidden rounded-sm bg-black ring-2',
+          isProgram ? 'ring-bad' : 'ring-good',
+        )}
+      >
+        <canvas ref={canvas} className="size-full" />
+        <span
+          className={cx(
+            'pointer-events-none absolute bottom-0 left-0 flex max-w-full items-center gap-1.5 rounded-tr px-2.5 py-0.5 text-xs font-semibold text-white',
+            isProgram ? 'bg-red-700' : 'bg-emerald-700',
+          )}
+        >
+          <span>{label}</span>
+          {sceneName && <span className="truncate font-normal opacity-90">· {sceneName}</span>}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 /** Separate native window hosting live Multiview (great for a second monitor). */
 export function MultiviewWindow() {
   const open = useRuntimeStore((state) => state.multiviewWindow);
@@ -126,6 +207,11 @@ export function MultiviewWindow() {
   const stream = useRuntimeStore((state) => state.outputs.stream);
   const studioMode = useStudioStore((state) => state.studioMode);
   const resolution = useStudioStore((state) => state.settings.video.resolution);
+  const programScene = useStudioStore(activeScene);
+  const previewScene = useStudioStore((state) =>
+    state.studioMode ? state.scenes.find((scene) => scene.id === state.previewSceneId) : activeScene(state),
+  );
+  const { setStudioMode, takePreview, transition } = useStudioStore();
   const [container, setContainer] = useState<HTMLElement | null>(null);
   const popupRef = useRef<Window | null>(null);
 
@@ -181,6 +267,7 @@ export function MultiviewWindow() {
 
   if (!container) return null;
   const live = isOutputActive(stream);
+  const canvasSize = canvasSizeFor(resolution);
   const ratio = isPortraitResolution(resolution) ? '9:16' : '16:9';
 
   return createPortal(
@@ -196,7 +283,18 @@ export function MultiviewWindow() {
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-muted">{studioMode ? 'Click to preview · Double-click to take live' : 'Click a scene to go live'}</span>
+          {studioMode && (
+            <Button tone="primary" onClick={() => takePreview(transition.type)}>
+              <ArrowRightLeft size={13} /> Take Live
+            </Button>
+          )}
+          <Button
+            aria-pressed={studioMode}
+            className={studioMode ? 'border-accent! bg-accent/20!' : undefined}
+            onClick={() => setStudioMode(!studioMode)}
+          >
+            Studio Mode
+          </Button>
           <Button
             onClick={() => {
               const doc = popupRef.current?.document;
@@ -209,8 +307,14 @@ export function MultiviewWindow() {
           </Button>
         </div>
       </header>
-      <div className="flex min-h-0 flex-1 p-3">
-        <Multiview showPopout={false} />
+      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
+        <div className="flex min-h-0 flex-[1.05] gap-3">
+          <MultiviewMonitor kind="preview" label="PREVIEW" sceneName={previewScene?.name ?? ''} canvasSize={canvasSize} />
+          <MultiviewMonitor kind="program" label="PROGRAM" sceneName={programScene?.name ?? ''} canvasSize={canvasSize} />
+        </div>
+        <div className="flex min-h-0 flex-1 border-t border-line pt-2">
+          <Multiview showPopout={false} />
+        </div>
       </div>
     </>,
     container,
