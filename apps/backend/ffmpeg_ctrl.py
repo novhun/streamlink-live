@@ -179,15 +179,23 @@ class OutputSettings:
 
 def encoder_args(encoder: str, bitrate: int, fps: int) -> list[str]:
     rate = ["-b:v", f"{bitrate}k", "-maxrate", f"{bitrate}k", "-bufsize", f"{bitrate * 2}k"]
-    # Streaming services want a key frame at least every two seconds.
-    common = ["-g", str(fps * 2), "-bf", "0", "-profile:v", "high"]
+    # Streaming services (especially Facebook Live & YouTube) require a keyframe every 2 seconds.
+    gop = str(fps * 2)
+    common = [
+        "-pix_fmt", "yuv420p",
+        "-g", gop,
+        "-keyint_min", gop,
+        "-force_key_frames", "expr:gte(t,n_forced*2)",
+        "-bf", "0",
+        "-profile:v", "high",
+    ]
     # The canvas arrives as BT.709. Without the tags, some players guess and shift the colors.
     common += ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
     tuning = {
-        "h264_videotoolbox": ["-realtime", "1"],
+        "h264_videotoolbox": ["-realtime", "1", "-allow_sw", "1"],
         "h264_nvenc": ["-preset", "p4", "-tune", "ll", "-rc", "cbr"],
         "h264_amf": ["-usage", "lowlatency", "-quality", "speed", "-rc", "cbr"],
-        SOFTWARE_ENCODER: ["-preset", "veryfast", "-tune", "zerolatency"],
+        SOFTWARE_ENCODER: ["-preset", "veryfast", "-tune", "zerolatency", "-sc_threshold", "0"],
     }[encoder]
     return ["-c:v", encoder, *tuning, *rate, *common]
 
@@ -205,12 +213,20 @@ def _video_args(s: OutputSettings, pixel_format: str = "yuv420p") -> list[str]:
     return ["-vf", graph, "-r", str(s.fps), "-fps_mode", "cfr"]
 
 
-def _encode_args(s: OutputSettings, encoder: str) -> list[str]:
+def _is_facebook_url(url: str) -> bool:
+    host = (urlsplit(url).hostname or "").lower()
+    return host.endswith("facebook.com") or host.endswith("fbcdn.net")
+
+
+def _encode_args(s: OutputSettings, encoder: str, *, facebook: bool = False) -> list[str]:
+    # Facebook Live strictly requires 44.1 kHz AAC audio (max 128 kbps on standard accounts).
+    audio_rate = "44100" if facebook else "48000"
+    audio_bitrate = min(s.audio_bitrate, 128) if facebook else s.audio_bitrate
     return [
         "-map", "0:v:0", "-map", "0:a:0?",
         *_video_args(s),
         *encoder_args(encoder, s.bitrate, s.fps),
-        "-c:a", "aac", "-b:a", f"{s.audio_bitrate}k", "-ar", "48000", "-ac", "2",
+        "-c:a", "aac", "-b:a", f"{audio_bitrate}k", "-ar", audio_rate, "-ac", "2",
         # Fill the gaps that silence or a late start leaves in the audio timeline.
         "-af", "aresample=async=1000:first_pts=0",
     ]
@@ -222,11 +238,12 @@ def record_command(build: FFmpegBuild, s: OutputSettings, encoder: str, target: 
 
 
 def stream_command(build: FFmpegBuild, s: OutputSettings, encoder: str, url: str) -> list[str]:
+    facebook = _is_facebook_url(url)
     if url.startswith("srt://"):
         muxer = ["-f", "mpegts"]
     else:
-        muxer = ["-flvflags", "no_duration_filesize", "-f", "flv"]
-    return [build.path, *_input_args(), *_encode_args(s, encoder), *muxer, url]
+        muxer = ["-rtmp_live", "live", "-flvflags", "no_duration_filesize", "-f", "flv"]
+    return [build.path, *_input_args(), *_encode_args(s, encoder, facebook=facebook), *muxer, url]
 
 
 def virtualcam_command(build: FFmpegBuild, s: OutputSettings) -> list[str]:
@@ -238,13 +255,23 @@ def virtualcam_command(build: FFmpegBuild, s: OutputSettings) -> list[str]:
 
 def stream_url(server: str, key: str) -> str:
     server, key = server.strip(), key.strip()
+    # If the user pasted the full rtmp(s)://... URL directly into the Stream Key box, use it cleanly.
+    if key.startswith(("rtmp://", "rtmps://", "srt://")):
+        server, key = key, ""
     parts = urlsplit(server)
     if parts.scheme not in ("rtmp", "rtmps", "srt") or not parts.hostname:
         raise FFmpegError("The server URL must start with rtmp://, rtmps:// or srt://.")
+    # Facebook Live requires RTMPS over port 443 and blocks unencrypted RTMP.
+    if parts.scheme == "rtmp" and _is_facebook_url(server):
+        path = parts.path or "/rtmp/"
+        server = f"rtmps://{parts.hostname}:443{path}"
+        if parts.query:
+            server = f"{server}?{parts.query}"
     if parts.scheme == "srt":
         if key and "streamid=" not in parts.query:
             return f"{server}{'&' if parts.query else '?'}streamid={quote(key, safe='')}"
         return server
+    key = key.lstrip("/")
     if not key:
         return server
     return f"{server.rstrip('/')}/{key}"
@@ -498,14 +525,19 @@ class OutputProcess:
 
     def _explain(self, code: int) -> str:
         text = "\n".join(self._log)
+        if text:
+            log.warning("[%s] FFmpeg exited with code %s:\n%s", self.kind, code, text)
         known = (
             (r"Virtual camera error: (.+)", "{0}"),
             (r"Connection refused", "The streaming server refused the connection."),
             (r"Failed to resolve hostname|Name or service not known|nodename nor servname",
              "The streaming server's name could not be found. Check the URL and your internet."),
             (r"timed out|Operation timed out", "The connection to the streaming server timed out."),
+            (r"TLS|SSL|certificate verify failed", "TLS/RTMPS handshake failed. Check your network or system clock."),
+            (r"NetStream\.Publish\.BadName|BadName|Rejected|Unauthorized|403",
+             "The streaming server rejected the stream key. Copy a fresh key from Live Producer."),
             (r"Broken pipe|Connection reset|End of file|Error writing trailer|Input/output error",
-             "The streaming server closed the connection. Check the stream key."),
+             "The streaming server closed the connection. Check the stream key (and for Facebook Live, use ≤ 4000 kbps & 30 fps on standard accounts)."),
             (r"No space left on device", "The recording disk is full."),
             (r"Permission denied", "FFmpeg was not allowed to write to that location."),
         )

@@ -82,6 +82,13 @@ class AudioEngine {
     });
   }
 
+  /** Ensures the WebAudio graph is running before MediaRecorder starts capturing. */
+  async resume(): Promise<void> {
+    if (this.context.state !== 'running') {
+      await this.context.resume().catch(() => undefined);
+    }
+  }
+
   /** The mixed programme sound. The track lives as long as the app. */
   get track(): MediaStreamTrack {
     const [track] = this.output.stream.getAudioTracks();

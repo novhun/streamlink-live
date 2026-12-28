@@ -35,12 +35,16 @@ const SERVICES: Record<StreamService, { name: string; hint: string }> = {
 function StreamSettings() {
   const t = useT('settings');
   const stream = useStudioStore((state) => state.settings.stream);
+  const video = useStudioStore((state) => state.settings.video);
   const update = useStudioStore((state) => state.updateSettings);
   const protocols = useRuntimeStore((state) => state.info?.ffmpeg.protocols);
   const busy = useOutputsBusy();
   const [shown, setShown] = useState(false);
   const scheme = stream.server.split('://')[0] ?? '';
   const unsupported = ['rtmp', 'rtmps', 'srt'].includes(scheme) && protocols !== undefined && !protocols.includes(scheme);
+  const isFacebook = stream.service === 'facebook' || stream.server.includes('facebook.com');
+  const fbHighSettings = isFacebook && (video.fps > 30 || video.bitrate > 4000);
+  const isPortrait = video.resolution === '1080x1920' || video.resolution === '720x1280';
   return (
     <>
       <Field label={t('service')}>
@@ -77,6 +81,31 @@ function StreamSettings() {
         )}
       </Field>
       <VideoBitrateField />
+      {isFacebook && (
+        <div className={cx('grid gap-2 rounded-md border p-3 text-xs', fbHighSettings ? 'border-warn/50 bg-warn/10' : 'border-line bg-well')}>
+          <p className="text-pretty">
+            <strong>Facebook Live:</strong> Audio is automatically encoded at 44.1 kHz / 128 kbps with 2s keyframes.
+            {fbHighSettings
+              ? ' Standard Facebook accounts may reject streams above 720p 30 fps or 4000 kbps.'
+              : ' Ready for Facebook Live Producer.'}
+          </p>
+          {fbHighSettings && (
+            <Button
+              disabled={busy}
+              className="justify-self-start"
+              onClick={() =>
+                update('video', {
+                  resolution: isPortrait ? '720x1280' : '1280x720',
+                  fps: 30,
+                  bitrate: 3500,
+                })
+              }
+            >
+              Apply Facebook Recommended ({isPortrait ? '720×1280' : '1280×720'} · 30 fps · 3500 kbps)
+            </Button>
+          )}
+        </div>
+      )}
     </>
   );
 }

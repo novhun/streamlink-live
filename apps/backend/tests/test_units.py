@@ -6,7 +6,7 @@ from cryptography import x509
 
 from cert_gen import ensure_certificates
 from config_store import ConfigStore
-from ffmpeg_ctrl import FFmpegBuild, FFmpegError, StatsParser, encoder_args, recording_path, resolve_encoder, stream_url
+from ffmpeg_ctrl import FFmpegBuild, FFmpegError, OutputSettings, StatsParser, encoder_args, recording_path, resolve_encoder, stream_command, stream_url
 from network import LanAddress, pick_lan_address
 
 
@@ -62,12 +62,28 @@ def test_stats_are_live_not_average():
     [
         ("rtmp://a.rtmp.youtube.com/live2/", "abc", "rtmp://a.rtmp.youtube.com/live2/abc"),
         ("rtmps://live-api-s.facebook.com:443/rtmp", "FB-1?s=2&a=b", "rtmps://live-api-s.facebook.com:443/rtmp/FB-1?s=2&a=b"),
+        ("rtmp://live-api-s.facebook.com/rtmp/", "FB-123", "rtmps://live-api-s.facebook.com:443/rtmp/FB-123"),
+        ("rtmps://live-api-s.facebook.com:443/rtmp/", "rtmps://live-api-s.facebook.com:443/rtmp/FB-FULL", "rtmps://live-api-s.facebook.com:443/rtmp/FB-FULL"),
         ("srt://host:9000?mode=caller", "a/b", "srt://host:9000?mode=caller&streamid=a%2Fb"),
         ("srt://host:9000", "", "srt://host:9000"),
     ],
 )
 def test_stream_url(server, key, expected):
     assert stream_url(server, key) == expected
+
+
+def test_facebook_stream_command_uses_44100_and_128k_and_rtmp_live():
+    build = FFmpegBuild("ffmpeg", "7", {"rtmps"}, ["libx264"])
+    cmd = stream_command(
+        build,
+        OutputSettings(width=1280, height=720, fps=30, bitrate=3500, audio_bitrate=256),
+        "libx264",
+        "rtmps://live-api-s.facebook.com:443/rtmp/FB-123",
+    )
+    assert cmd[cmd.index("-ar") + 1] == "44100"
+    assert cmd[cmd.index("-b:a") + 1] == "128k"
+    assert "-rtmp_live" in cmd and cmd[cmd.index("-rtmp_live") + 1] == "live"
+    assert "-force_key_frames" in cmd
 
 
 @pytest.mark.parametrize("bad", ["", "http://x/y", "-i /etc/passwd", "file:///tmp/x", "rtmp://"])

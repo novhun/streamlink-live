@@ -35,7 +35,8 @@ function requestBody(kind: OutputKind): Record<string, unknown> {
   return { ...common, fps: 30 };
 }
 
-function openSession(kind: OutputKind): Promise<Session> {
+async function openSession(kind: OutputKind): Promise<Session> {
+  await audioEngine.resume();
   const { fps } = useStudioStore.getState().settings.video;
   const [video] = compositor.program.canvas.captureStream(fps).getVideoTracks();
   if (!video) throw new Error('The canvas can’t be captured.');
