@@ -49,6 +49,8 @@ interface RuntimeState {
   media: Record<string, MediaStatus>;
   channels: Record<ChannelId, ChannelStatus>;
   toasts: Toast[];
+  multiviewWindow: boolean;
+  setMultiviewWindow(open: boolean): void;
   setOutput(kind: OutputKind, patch: Partial<OutputView>): void;
   /** Null removes the phone. */
   setPhone(slot: number, patch: Partial<PhoneState> | null): void;
@@ -79,6 +81,8 @@ export const useRuntimeStore = create<RuntimeState>()((set, get) => ({
   media: {},
   channels: { desktop: { state: 'off' }, mic: { state: 'off' }, phone: { state: 'off' } },
   toasts: [],
+  multiviewWindow: false,
+  setMultiviewWindow: (open) => set({ multiviewWindow: open }),
 
   setOutput: (kind, patch) => set((state) => ({ outputs: { ...state.outputs, [kind]: { ...state.outputs[kind], ...patch } } })),
   setPhone: (slot, patch) =>

@@ -28,6 +28,8 @@ async function newPairingCode(): Promise<void> {
 function useMenus(): Record<string, MenuEntry[]> {
   const studio = useStudioStore();
   const outputs = useRuntimeStore((state) => state.outputs);
+  const multiviewWindow = useRuntimeStore((state) => state.multiviewWindow);
+  const setMultiviewWindow = useRuntimeStore((state) => state.setMultiviewWindow);
   const phones = useRuntimeStore((state) => state.phones);
   const info = useRuntimeStore((state) => state.info);
   const sceneId = editSceneId(studio);
@@ -63,6 +65,7 @@ function useMenus(): Record<string, MenuEntry[]> {
       { label: 'Portrait mode (9:16)', shortcut: hk.portrait || undefined, checked: isPortraitResolution(studio.settings.video.resolution), disabled: streaming || recording || isOutputActive(outputs.virtualcam), run: studio.toggleOrientation },
       { label: 'Studio mode', shortcut: hk.studioMode || undefined, checked: studio.studioMode, run: () => studio.setStudioMode(!studio.studioMode) },
       { label: 'Multiview', shortcut: hk.multiview || undefined, checked: studio.multiview, run: studio.toggleMultiview },
+      { label: 'Multiview window', checked: multiviewWindow, run: () => setMultiviewWindow(!multiviewWindow) },
       { label: 'Safe areas', checked: studio.safeAreas, run: studio.toggleSafeAreas },
       'separator',
       { label: 'Full screen', run: () => window.streamlink.toggleFullScreen() },

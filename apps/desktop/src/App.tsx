@@ -3,6 +3,7 @@ import { Canvas } from './components/Canvas';
 import { ControlsPanel } from './components/ControlsPanel';
 import { Dialogs } from './components/Dialogs';
 import { MenuBar } from './components/MenuBar';
+import { MultiviewWindow } from './components/Multiview';
 import { SceneList } from './components/SceneList';
 import { SourceList } from './components/SourceList';
 import { StatusRow } from './components/StatusRow';
@@ -44,6 +45,7 @@ export function App() {
         </aside>
       </main>
       <TelemetryBar />
+      <MultiviewWindow />
       <Dialogs />
       <Toasts />
     </div>

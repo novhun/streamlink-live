@@ -107,7 +107,22 @@ function createWindow(): void {
     void requestQuit();
   });
   studio.on('closed', () => (studio = null));
-  studio.webContents.setWindowOpenHandler(({ url }) => {
+  studio.webContents.setWindowOpenHandler(({ url, frameName }) => {
+    if (frameName === 'streamlink-multiview') {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 1200,
+          height: 760,
+          minWidth: 520,
+          minHeight: 340,
+          title: 'Multiview — StreamLink Live',
+          backgroundColor: '#0f131a',
+          autoHideMenuBar: true,
+          ...(existsSync(appIcon) ? { icon: appIcon } : {}),
+        },
+      };
+    }
     if (url.startsWith('https://')) void shell.openExternal(url);
     return { action: 'deny' };
   });

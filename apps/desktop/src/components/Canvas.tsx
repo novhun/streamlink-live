@@ -1,4 +1,4 @@
-import { Copy, EyeOff, LayoutGrid, Lock, Maximize, Move, Pencil, RectangleHorizontal, RectangleVertical, Settings, Sparkles, Trash2, Volume2, VolumeX, Wifi } from 'lucide-react';
+import { Copy, ExternalLink, EyeOff, LayoutGrid, Lock, Maximize, Move, Pencil, RectangleHorizontal, RectangleVertical, Settings, Sparkles, Trash2, Volume2, VolumeX, Wifi } from 'lucide-react';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { useElapsed } from '../hooks/useElapsed';
 import { compositor } from '../lib/compositor';
@@ -301,6 +301,8 @@ export function Canvas() {
   const selected = useStudioStore(selectedSource);
   const muted = useStudioStore((state) => Boolean(activeScene(state)?.muted));
   const multiview = useStudioStore((state) => state.multiview);
+  const multiviewWindow = useRuntimeStore((state) => state.multiviewWindow);
+  const setMultiviewWindow = useRuntimeStore((state) => state.setMultiviewWindow);
   const resolution = useStudioStore((state) => state.settings.video.resolution);
   const portrait = isPortraitResolution(resolution);
   const busy = useOutputsBusy();
@@ -336,6 +338,14 @@ export function Canvas() {
         </Button>
         <Button aria-pressed={multiview} className={multiview ? 'border-accent! bg-accent/20!' : undefined} onClick={toggleMultiview}>
           <LayoutGrid size={14} /> Multiview
+        </Button>
+        <Button
+          aria-pressed={multiviewWindow}
+          className={multiviewWindow ? 'border-accent! bg-accent/20!' : undefined}
+          title="Open Multiview in a separate window"
+          onClick={() => setMultiviewWindow(!multiviewWindow)}
+        >
+          <ExternalLink size={14} /> Multiview Window
         </Button>
       </div>
     </section>
